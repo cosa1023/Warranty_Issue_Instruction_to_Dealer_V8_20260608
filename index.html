@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warranty &amp; DTC Unified Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#161920; --border:#1e2330;
+    --accent:#00d4ff; --accent2:#ff6b35; --warn:#ffb800;
+    --text:#e2e8f0; --muted:#64748b;
+    --c1:#00d4ff; --c2:#a78bfa; --c4:#34d399; --c5:#fb923c; --c7:#f472b6; --c8:#60a5fa;
+    --c10:#00d4ff; --c11:#a78bfa; --c12:#34d399;
+    --font-mono:"JetBrains Mono",monospace; --font-ui:"Syne",sans-serif; --r:6px;
+  }
+  html,body{min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--font-ui);}
+  body::before{content:"";position:fixed;inset:0;z-index:0;
+    background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);
+    background-size:40px 40px;opacity:.35;pointer-events:none;}
+  .shell{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:40px 24px 80px;}
+  header{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:36px;padding-bottom:24px;border-bottom:1px solid var(--border);}
+  .logo-badge{background:var(--accent);color:#000;font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.12em;padding:4px 10px;border-radius:2px;white-space:nowrap;line-height:1.6;flex-shrink:0;}
+  .logo-badge.dtc{background:var(--accent2);}
+  header h1{font-size:clamp(1.4rem,3vw,2rem);font-weight:800;letter-spacing:-.02em;line-height:1.1;}
+  header h1 span{color:var(--accent);}
+  .header-tags{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .sheet-tag{font-family:var(--font-mono);font-size:11px;color:var(--muted);border:1px solid var(--border);padding:4px 10px;border-radius:var(--r);white-space:nowrap;}
+  .tab-bar{display:flex;gap:0;margin-bottom:32px;border-bottom:1px solid var(--border);overflow-x:auto;}
+  .tab-bar::-webkit-scrollbar{height:0;}
+  .tab-btn{position:relative;background:transparent;border:none;cursor:pointer;font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.06em;color:var(--muted);padding:12px 24px;transition:color .2s;white-space:nowrap;display:flex;align-items:center;gap:8px;flex-shrink:0;}
+  .tab-btn::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--accent);transform:scaleX(0);transition:transform .2s;border-radius:2px 2px 0 0;}
+  .tab-btn.active{color:var(--text);} .tab-btn.active::after{transform:scaleX(1);}
+  .tab-btn.tab-dtcm.active::after{background:var(--accent2);}
+  .tab-btn:hover:not(.active){color:#a0aec0;}
+  .tab-icon{font-size:14px;opacity:.7;}
+  .tab-badge{font-family:var(--font-mono);font-size:9px;font-weight:700;letter-spacing:.1em;padding:2px 6px;border-radius:2px;}
+  .badge-q{background:rgba(0,212,255,.12);color:var(--c1);border:1px solid rgba(0,212,255,.2);}
+  .badge-b{background:rgba(167,139,250,.1);color:var(--c2);border:1px solid rgba(167,139,250,.2);}
+  .badge-dtcm{background:rgba(255,107,53,.12);color:#ff9977;border:1px solid rgba(255,107,53,.25);}
+  .tab-sep{align-self:center;width:1px;height:20px;background:var(--border);margin:0 4px;flex-shrink:0;}
+  .tab-panel{display:none;animation:fadeIn .25s ease;} .tab-panel.active{display:block;}
+  .stats{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:24px;font-size:12px;color:var(--muted);font-family:var(--font-mono);}
+  .stats span{color:var(--text);font-weight:600;}
+  .search-wrap{display:flex;align-items:center;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);transition:border-color .2s;margin-bottom:32px;}
+  .search-wrap:focus-within{border-color:var(--accent);}
+  .search-wrap.dtcm:focus-within{border-color:var(--accent2);}
+  .search-prefix{font-family:var(--font-mono);font-size:13px;color:var(--muted);padding:0 12px 0 16px;border-right:1px solid var(--border);white-space:nowrap;line-height:52px;user-select:none;}
+  .srch-input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:var(--font-mono);font-size:15px;font-weight:600;letter-spacing:.05em;padding:0 16px;height:52px;text-transform:uppercase;}
+  .srch-input::placeholder{color:var(--muted);font-weight:400;text-transform:none;}
+  .srch-btn{background:var(--accent);color:#000;border:none;cursor:pointer;font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 24px;height:52px;border-radius:0 calc(var(--r) - 1px) calc(var(--r) - 1px) 0;transition:background .15s,transform .1s;}
+  .srch-btn:hover{background:#33deff;} .srch-btn:active{transform:scale(.97);}
+  .srch-btn.dtcm{background:var(--accent2);} .srch-btn.dtcm:hover{background:#ff8c5a;}
+  .msg{padding:14px 18px;border-radius:var(--r);font-size:14px;margin-bottom:24px;display:none;align-items:flex-start;gap:12px;animation:fadeIn .25s ease;}
+  .msg.show{display:flex;}
+  .msg-icon{font-size:18px;flex-shrink:0;}
+  .msg-error{background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.35);color:#ff9977;}
+  .msg-warn{background:rgba(255,184,0,.08);border:1px solid rgba(255,184,0,.3);color:#ffd44f;}
+  .msg-warn ul{margin-top:8px;padding-left:1.2em;}
+  .msg-warn li{font-family:var(--font-mono);font-size:13px;cursor:pointer;padding:3px 0;color:var(--warn);text-decoration:underline;text-underline-offset:3px;transition:color .15s;}
+  .msg-warn li:hover{color:#fff;}
+  .history-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px;}
+  .history-bar:empty{display:none;}
+  .hist-chip{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.05em;padding:4px 12px;background:var(--surface);border:1px solid var(--border);border-radius:20px;cursor:pointer;color:var(--muted);transition:all .15s;}
+  .hist-chip:hover{border-color:var(--accent);color:var(--accent);}
+  .hist-chip.dtcm:hover{border-color:var(--accent2);color:var(--accent2);}
+
+  /* Panel A */
+  #results-wrap{display:none;animation:fadeIn .3s ease;} #results-wrap.show{display:block;}
+  .result-heading{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+  .dtc-code-lbl{font-family:var(--font-mono);font-size:22px;font-weight:700;letter-spacing:.06em;color:#fff;}
+  .dtc-found-badge{background:rgba(0,212,255,.12);color:var(--accent);font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.12em;padding:3px 9px;border-radius:2px;border:1px solid rgba(0,212,255,.25);}
+  .match-count{font-family:var(--font-mono);font-size:12px;color:var(--muted);}
+  .result-row{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:20px;overflow:hidden;}
+  .result-row-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface2);}
+  .row-num{font-family:var(--font-mono);font-size:10px;color:var(--muted);}
+  .dtc-raw-tag{font-family:var(--font-mono);font-size:11px;color:var(--muted);border:1px solid var(--border);padding:2px 8px;border-radius:3px;}
+  .cols-grid-6{display:grid;grid-template-columns:1fr 2fr 2fr 2fr 1fr 2fr;gap:0;}
+  @media(max-width:1100px){.cols-grid-6{grid-template-columns:1fr 1fr 1fr;}}
+  @media(max-width:700px){.cols-grid-6{grid-template-columns:1fr 1fr;}}
+  @media(max-width:480px){.cols-grid-6{grid-template-columns:1fr;}}
+  .col-cell{padding:16px 18px;border-right:1px solid var(--border);}
+  .col-cell:last-child{border-right:none;}
+  .col-lbl{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;}
+  .col-lbl::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+  .c1 .col-lbl{color:var(--c1);} .c1 .col-lbl::before{background:var(--c1);}
+  .c2 .col-lbl{color:var(--c2);} .c2 .col-lbl::before{background:var(--c2);}
+  .c4 .col-lbl{color:var(--c4);} .c4 .col-lbl::before{background:var(--c4);}
+  .c5 .col-lbl{color:var(--c5);} .c5 .col-lbl::before{background:var(--c5);}
+  .c7 .col-lbl{color:var(--c7);} .c7 .col-lbl::before{background:var(--c7);}
+  .c8 .col-lbl{color:var(--c8);} .c8 .col-lbl::before{background:var(--c8);}
+  .col-txt{font-size:12px;line-height:1.8;color:#c8d3e0;white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);}
+  .col-txt.empty{color:var(--muted);font-style:italic;}
+
+  /* Panel B */
+  .filter-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:24px;margin-bottom:32px;display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:700px){.filter-panel{grid-template-columns:1fr;}}
+  .field-group{display:flex;flex-direction:column;gap:8px;}
+  .field-label{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .field-label::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+  .label-main .field-label{color:var(--c1);} .label-main .field-label::before{background:var(--c1);}
+  .label-sub .field-label{color:var(--c2);} .label-sub .field-label::before{background:var(--c2);}
+  select{background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-family:var(--font-mono);font-size:13px;font-weight:600;padding:12px 16px;border-radius:var(--r);outline:none;cursor:pointer;transition:border-color .2s;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:40px;}
+  select:focus{border-color:var(--accent);} select:disabled{opacity:.4;cursor:not-allowed;}
+  select option{background:#1a1d27;color:var(--text);}
+  .select-hint{font-family:var(--font-mono);font-size:10px;color:var(--muted);min-height:14px;}
+  .btn-reset{background:transparent;color:var(--muted);border:1px solid var(--border);cursor:pointer;font-family:var(--font-mono);font-weight:600;font-size:11px;letter-spacing:.08em;padding:8px 16px;border-radius:var(--r);transition:all .2s;display:flex;align-items:center;gap:7px;}
+  .btn-reset:hover{border-color:#ef4444;color:#ef4444;background:rgba(239,68,68,.07);} .btn-reset:active{transform:scale(.96);}
+  .btn-reset svg{flex-shrink:0;transition:transform .35s;} .btn-reset:hover svg{transform:rotate(-180deg);}
+  .cat-placeholder{text-align:center;padding:64px 24px;font-family:var(--font-mono);font-size:13px;color:var(--muted);border:1px dashed var(--border);border-radius:var(--r);animation:fadeIn .3s ease;}
+  .cat-placeholder .icon{font-size:36px;display:block;margin-bottom:16px;opacity:.4;}
+  .cat-placeholder p{line-height:1.8;} .cat-placeholder strong{color:var(--text);}
+  #cat-result-card{display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;animation:fadeIn .3s ease;}
+  #cat-result-card.show{display:block;}
+  .result-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--surface2);}
+  .rh-badge{font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.12em;padding:3px 10px;border-radius:2px;flex-shrink:0;}
+  .rh-main{background:rgba(0,212,255,.12);color:var(--c1);border:1px solid rgba(0,212,255,.25);}
+  .rh-sub{background:rgba(167,139,250,.1);color:var(--c2);border:1px solid rgba(167,139,250,.25);}
+  .rh-title{font-size:13px;font-weight:700;color:var(--text);flex:1;min-width:0;}
+  .fields-grid{display:grid;grid-template-columns:minmax(120px,1fr) 3fr 3fr 2fr;gap:0;}
+  @media(max-width:900px){.fields-grid{grid-template-columns:1fr 1fr;}}
+  @media(max-width:560px){.fields-grid{grid-template-columns:1fr;}}
+  .field-cell{padding:18px 20px;border-right:1px solid var(--border);position:relative;border-bottom:1px solid var(--border);}
+  .field-cell:last-child{border-right:none;}
+  @media(max-width:900px){.field-cell:nth-child(even){border-right:none;}}
+  @media(max-width:560px){.field-cell{border-right:none;}}
+  .fc-label{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;}
+  .fc-label::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+  .fc-dtc .fc-label{color:var(--c1);} .fc-dtc .fc-label::before{background:var(--c1);}
+  .fc-rec .fc-label{color:var(--c5);} .fc-rec .fc-label::before{background:var(--c5);}
+  .fc-lts .fc-label{color:var(--c4);} .fc-lts .fc-label::before{background:var(--c4);}
+  .fc-resp .fc-label{color:var(--c7);} .fc-resp .fc-label::before{background:var(--c7);}
+  .fc-jira .fc-label{color:var(--muted);} .fc-jira .fc-label::before{background:var(--muted);}
+  .fc-value{font-size:12px;line-height:1.9;color:#c8d3e0;white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);}
+  .fc-value.empty{color:var(--muted);font-style:italic;}
+  .fields-row2{display:grid;grid-template-columns:1fr 2fr;}
+  @media(max-width:560px){.fields-row2{grid-template-columns:1fr;}}
+  .jira-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}
+  .jira-chip{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.04em;padding:3px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--muted);transition:all .15s;}
+  .jira-chip:hover{border-color:var(--c8);color:var(--c8);}
+
+  /* Panel C — DTC Manual */
+  #dtcm-result-card{display:none;animation:fadeIn .3s ease;} #dtcm-result-card.show{display:block;}
+  .dtcm-card-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+  .dtcm-code{font-family:var(--font-mono);font-size:22px;font-weight:700;letter-spacing:.06em;color:#fff;}
+  .dtcm-found-badge{background:rgba(255,107,53,.12);color:#ff9977;font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.12em;padding:3px 9px;border-radius:2px;border:1px solid rgba(255,107,53,.3);}
+
+  /* 6-col grid for DTC Manual: E F G K L M */
+  .cols-grid-dtcm{display:grid;grid-template-columns:2fr 0.5fr 1fr 2fr 2fr 2fr;gap:0;}
+  @media(max-width:1100px){.cols-grid-dtcm{grid-template-columns:1fr 1fr 1fr;}}
+  @media(max-width:700px){.cols-grid-dtcm{grid-template-columns:1fr 1fr;}}
+  @media(max-width:480px){.cols-grid-dtcm{grid-template-columns:1fr;}}
+
+  .col-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;position:relative;overflow:hidden;transition:border-color .2s;margin-bottom:0;}
+  .col-card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;}
+  .col-card.cE::before{background:var(--c1);}
+  .col-card.cF::before{background:var(--c2);}
+  .col-card.cG::before{background:var(--c4);}
+  .col-card.cK::before{background:var(--c10);}
+  .col-card.cL::before{background:var(--c11);}
+  .col-card.cM::before{background:var(--c12);}
+  .col-card:hover{border-color:#2e3548;}
+  .col-card-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border);}
+  .cE .col-card-label{color:var(--c1);} .cF .col-card-label{color:var(--c2);}
+  .cG .col-card-label{color:var(--c4);} .cK .col-card-label{color:var(--c10);}
+  .cL .col-card-label{color:var(--c11);} .cM .col-card-label{color:var(--c12);}
+  .col-card-content{font-size:13px;line-height:1.75;color:#c8d3e0;white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);}
+  .col-card-content.empty{color:var(--muted);font-style:italic;}
+
+  /* grid wrapper for dtcm cards */
+  .dtcm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  @media(max-width:900px){.dtcm-grid{grid-template-columns:1fr 1fr;}}
+  @media(max-width:560px){.dtcm-grid{grid-template-columns:1fr;}}
+
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="logo-badge">WARRANTY</div>
+    <div class="logo-badge dtc">DTC</div>
+    <h1>Unified Diagnostic<br><span>Dealer Tool</span></h1>
+    <div class="header-tags">
+      <span class="sheet-tag">Warranty · V8_20260608</span>
+      <span class="sheet-tag">DTC Manual · V2_20260608</span>
+    </div>
+  </header>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-dtc-btn" onclick="switchTab('dtc')">
+      <span class="tab-icon">🔍</span> DTC Search <span class="tab-badge badge-q">QUERY</span>
+    </button>
+    <button class="tab-btn" id="tab-cat-btn" onclick="switchTab('cat')">
+      <span class="tab-icon">📂</span> Category Lookup <span class="tab-badge badge-b">BROWSE</span>
+    </button>
+    <div class="tab-sep"></div>
+    <button class="tab-btn tab-dtcm" id="tab-dtcm-btn" onclick="switchTab('dtcm')">
+      <span class="tab-icon">📋</span> DTC Manual <span class="tab-badge badge-dtcm">V2</span>
+    </button>
+  </div>
+
+  <!-- PANEL A — WARRANTY DTC SEARCH (v8 Eng to Warranty) -->
+  <div class="tab-panel active" id="panel-dtc">
+    <div class="stats">
+      Warranty records: <span id="w-total">0</span> &nbsp;|&nbsp;
+      DTC codes indexed: <span id="w-dtc-count">0</span> &nbsp;|&nbsp;
+      Main categories: <span id="w-cat-count">0</span>
+    </div>
+    <div class="search-wrap">
+      <div class="search-prefix">D-DTC&nbsp;</div>
+      <input class="srch-input" id="w-dtc-input" type="text" placeholder="e.g. U1474-00" maxlength="20" autocomplete="off" spellcheck="false">
+      <button class="srch-btn" id="w-search-btn">SEARCH</button>
+    </div>
+    <div class="history-bar" id="w-history-bar"></div>
+    <div class="msg msg-error" id="w-msg-error"><span class="msg-icon">⊘</span><div id="w-msg-error-text"></div></div>
+    <div class="msg msg-warn" id="w-msg-warn"><span class="msg-icon">⚠</span><div><div id="w-msg-warn-text"></div><ul id="w-msg-warn-list"></ul></div></div>
+    <div id="results-wrap">
+      <div class="result-heading">
+        <div class="dtc-code-lbl" id="w-rc-code"></div>
+        <div class="dtc-found-badge">FOUND</div>
+        <div class="match-count" id="w-rc-count"></div>
+      </div>
+      <div id="w-rc-rows"></div>
+    </div>
+  </div>
+
+  <!-- PANEL B — CATEGORY LOOKUP -->
+  <div class="tab-panel" id="panel-cat">
+    <div class="stats">
+      Warranty records: <span id="c-total">0</span> &nbsp;|&nbsp;
+      Main categories: <span id="c-cat-count">0</span>
+    </div>
+    <div class="filter-panel">
+      <div class="field-group label-main">
+        <div class="field-label">Main Category</div>
+        <select id="sel-main"><option value="">— Select Main Category —</option></select>
+        <div class="select-hint" id="hint-main"></div>
+      </div>
+      <div class="field-group label-sub">
+        <div class="field-label">Sub Category (Root Cause &amp; Symptom)</div>
+        <select id="sel-sub" disabled><option value="">— Select Sub Category —</option></select>
+        <div class="select-hint" id="hint-sub"></div>
+      </div>
+      <div style="grid-column:1/-1;display:flex;justify-content:flex-end;">
+        <button class="btn-reset" onclick="catReset()">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M11.5 2.5C10.3 1.1 8.5 0.25 6.5 0.25C3.05 0.25 0.25 3.05 0.25 6.5C0.25 9.95 3.05 12.75 6.5 12.75C9.35 12.75 11.75 10.9 12.5 8.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M12.75 0.25V4.25H8.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          RESET
+        </button>
+      </div>
+    </div>
+    <div class="cat-placeholder" id="cat-placeholder">
+      <span class="icon">📂</span>
+      <p>Select a <strong>Main Category</strong> then a <strong>Sub Category</strong><br>to display the corresponding diagnostic information.</p>
+    </div>
+    <div id="cat-result-card">
+      <div class="result-header">
+        <span class="rh-badge rh-main" id="rh-main-tag"></span>
+        <span class="rh-badge rh-sub" id="rh-sub-num"></span>
+        <div class="rh-title" id="rh-sub-title"></div>
+      </div>
+      <div class="fields-grid">
+        <div class="field-cell fc-dtc"><div class="fc-label">DTC</div><div class="fc-value" id="fc-dtc"></div></div>
+        <div class="field-cell fc-rec"><div class="fc-label">Recovery Method (Quick check for Dealer)</div><div class="fc-value" id="fc-rec"></div></div>
+        <div class="field-cell fc-lts"><div class="fc-label">Long-term Solution</div><div class="fc-value" id="fc-lts"></div></div>
+        <div class="field-cell fc-resp"><div class="fc-label">Issue Responsibility</div><div class="fc-value" id="fc-resp"></div></div>
+      </div>
+      <div class="fields-row2">
+        <div class="field-cell" style="border-right:1px solid var(--border);"><div class="fc-label" style="color:var(--c8);">Target SW / Jira</div><div class="fc-value" id="fc-sw"></div></div>
+        <div class="field-cell" style="border-right:none;"><div class="fc-label" style="color:var(--muted);">Jira Ticket</div><div class="jira-chips" id="fc-jira"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL C — DTC MANUAL (V2_20260608) -->
+  <div class="tab-panel" id="panel-dtcm">
+    <div class="stats">
+      DTC Manual records: <span id="m-total">0</span> &nbsp;|&nbsp;
+      Sheet: <span>V2_20260608</span>
+    </div>
+    <div class="search-wrap dtcm">
+      <div class="search-prefix">D-DTC&nbsp;</div>
+      <input class="srch-input" id="m-dtc-input" type="text" placeholder="e.g. B1003-00" maxlength="20" autocomplete="off" spellcheck="false">
+      <button class="srch-btn dtcm" id="m-search-btn">SEARCH</button>
+    </div>
+    <div class="history-bar" id="m-history-bar"></div>
+    <div class="msg msg-error" id="m-msg-error"><span class="msg-icon">⊘</span><div id="m-msg-error-text"></div></div>
+    <div class="msg msg-warn" id="m-msg-warn"><span class="msg-icon">⚠</span><div><div id="m-msg-warn-text"></div><ul id="m-msg-warn-list"></ul></div></div>
+    <div id="dtcm-result-card">
+      <div class="dtcm-card-header">
+        <div class="dtcm-code" id="m-rc-code"></div>
+        <div class="dtcm-found-badge">FOUND</div>
+      </div>
+      <div class="dtcm-grid">
+        <div class="col-card cE"><div class="col-card-label">Col E — Description</div><div class="col-card-content" id="m-colE"></div></div>
+        <div class="col-card cF"><div class="col-card-label">Col F — 亮紅燈</div><div class="col-card-content" id="m-colF"></div></div>
+        <div class="col-card cG"><div class="col-card-label">Col G — Root cause from</div><div class="col-card-content" id="m-colG"></div></div>
+        <div class="col-card cK"><div class="col-card-label">Why does this DTC occur at "End user"?</div><div class="col-card-content" id="m-colK"></div></div>
+        <div class="col-card cL"><div class="col-card-label">How to check if a dealer has an accident?</div><div class="col-card-content" id="m-colL"></div></div>
+        <div class="col-card cM"><div class="col-card-label">What can be done to terminate the contract with a dealer?</div><div class="col-card-content" id="m-colM"></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//  DATA — WARRANTY V8 (v8 Eng to Warranty)
+//  Cols: A=Main Category, B=Sub Category, DTC=col C,
+//        D=Recovery Method, E=Long-term Solution,
+//        G=Issue Responsibility, H=Jira Ticket
+// ════════════════════════════════════════════════
+const WARRANTY_DATA = [{"A":"1. OTA Update","B":"1.1 SMM race condition stuck (progress stuck at 5% or black screen) Redbend SMM has OTA activity competition causing an infinite loop","DTC":"B16F592, B16F900","D":"[SOP] Please refer to row 4 SOP \n [Q&A] Q: Can a power-off restart resolve the issue when OTA is stuck at 5%? A: No, because Redbend SMM is stuck and cannot end the OTA process and notify RTBM, a power-off restart will still be stuck in Update Mode.","E":"Redbend confirmed the bug. Released Drop 6.25 to introduce an abnormal forced exit mechanism (Defect 767334). QIARTBM-277 Initiating a dedicated recovery watchdog timer(20 minutes) for RTBM to reset OTA state and leave update mode if the recovery watchdog timer timeout (Integrated in 417.4)","G":"Redbend SW issue","H":"LE0-23883, LE0-23882, LE0-23511, LE0-23510, LE0-23194, LE0-22208, LE0-22060, LE0-22047, LE0-22046, LE0-21965, LE0-21865, LE0-21760, LE0-21728, LE0-21518, LE0-20910, LE0-20650, LE0-20456, LE0-20429, LE0-20302, LE0-20058, LE0-19995, LE0-19984, LE0-19718"},{"A":"1. OTA Update","B":"1.2 IVI side update stuck (stuck at 95% or 99%) Map or voice package installation failure on the IVI side causes RTBM unable to exit Update mode","DTC":"B16F900, U147687","D":"[SOP] Please refer to row 4 SOP \n [Q&A] Q: Why replace the IVI? A: Because the IVI OTA upgrade failed and did not return the OTA process end event to RTBM, causing RTBM to wait for IVI to notify the end of the OTA process but never received the notification and stayed in update mode.","E":"Hand over to the IVI team to investigate the reason for the internal installation stall and failure to report the status. RTBM introduced QIARTBM-277 Initiating a dedicated recovery watchdog timer(20 minutes) for RTBM to reset OTA state and leave update mode if the recovery watchdog timer timeout","G":"Not RTBM","H":"LE022-11748, LE022-9987, LE0-24068, LE0-23980, LE0-23979, LE0-23974, LE0-23935, LE0-23929, LE0-23897, LE0-22995, LE0-22087, LE0-19955"},{"A":"2. Radio & Antenna","B":"2.1 Detected Ethernet PHY anomaly (Message Queue) Massive idle_error (Physical line or IVI side anomaly)","DTC":"U147400","D":"[SOP] Execute communication standard troubleshooting: \n 1. EMI Check: Turn OFF the rear window heater and check for system recovery. \n 2. Reseat T1 Ethernet: Check cable and Reconnect connectors on both sides; wait 10s \n 3. Cold Boot: Disconnect BUB (Backup Battery) first, then the 12V battery. Wait 20 minutes before reconnecting. \n 4. Diag/CAN Bus Verification: Read DID 0109 (CAL_Fct_ETHERNET) and verify that no NRC (Negative Response Code) or read errors occur.\n 5. [If Diag is unavailable] Check 20-pin CAN connectors, cable, and BSI/VSM. \n 6. Replace RTBM. If the issue persists, escalate to STLA for IVI inspection.","E":"If reconnecting T1 Cable and replacing with new RTBM is still ineffective, please ask Dealer to reinstall the original device and hand over to STLA to check IVI.","G":"Not RTBM (IVI connection)","H":"LE0-24120, LE0-24067, LE0-24065, LE0-24061, LE0-24017, LE0-23978, LE0-23977, LE0-23896, LE0-23620, LE0-23619, LE0-23393, LE0-23361, LE0-22148, LE0-21776, LE0-21533, LE0-20908, LE0-19750"},{"A":"2. Radio & Antenna","B":"2.2 Ethernet PHY anomaly (Message Queue) Massive idle_error floods Queue causing Ping/Pong loss and audio cuts","DTC":"U147400, B16F900","D":"[SOP] Execute communication standard troubleshooting: \n 1. EMI Check: Turn OFF the rear window heater and check for system recovery. \n 2. Reseat T1 Ethernet: Check cable and Reconnect connectors on both sides; wait 10s \n 3. Cold Boot: Disconnect BUB (Backup Battery) first, then the 12V battery. Wait 20 minutes before reconnecting. \n 4. Diag/CAN Bus Verification: Read DID 0109 (CAL_Fct_ETHERNET) and verify that no NRC (Negative Response Code) or read errors occur.\n 5. [If Diag is unavailable] Check 20-pin CAN connectors, cable, and BSI/VSM. \n 6. Replace RTBM. If the issue persists, escalate to STLA for IVI inspection.","E":"Improve the EthDaemon mechanism of notifying to join the Queue to avoid affecting heartbeat packets (RTBMVAL-4922).","G":"SW issue","H":"LE0-23976"},{"A":"2. Radio & Antenna","B":"2.3 Permanently displaying Waiting for Antenna.","DTC":"B153904","D":"[Symptom] The customer reports no sound from the radio, and the screen displays \"Waiting for antenna connection.\"\n [SOP] \n The dealer should check the software version. If it is older than 10.6, arrange an OTA software upgrade to SOP2 10.6 to resolve the issue completely.","E":"Upgrade to the target software.","G":"SW issue","H":"LE0-18989,LE0-18408,LE0-18069,LE0-17333,LE0-14823,LE0-14536"},{"A":"2. Radio & Antenna","B":"2.4 Completely no sound for broadcast and buttons (PCB U606 component Pin3 has burnt foreign object short circuit)","DTC":"B151349","D":"[SOP] \n 1. EMI Check: Turn OFF the rear window heater and check for system recovery. \n 2. Reseat T1 Ethernet: Check cable and Reconnect connectors on both sides; wait 10s\n 3. Cold Boot: Disconnect BUB (Backup Battery) first, then the 12V battery. Wait 20 minutes before reconnecting. \n 4. Diag/CAN Bus Verification: Read DID 0109 (CAL_Fct_ETHERNET) and verify that no NRC (Negative Response Code) or read errors occur.\n 5. [If Diag is unavailable] Check 20-pin CAN connectors, cable, and BSI/VSM.\n 6. Replace RTBM. If the issue persists, escalate to STLA for IVI inspection.","E":"Enhance AOI inspection after SMT reflow in the plant, and add DAB test item in RFT.","G":"HW issue","H":"LE0-22149, LE0-21479, LE0-20025, LE0-22971, LE0-17262"},{"A":"2. Radio & Antenna","B":"2.5 DAB not operational (DAB MOS broken)","DTC":"B19D989","D":"1. If DAB is functional, ignore this DTC event and upgrade to the proposed software version.\n 2. If DAB is not functional and DTC event raised, upgrade to the target software. If the issue persists and a DTC is raised, replace the RTBM.","E":"If the software has been upgraded to the target software but DAB remains non-functional and the DTC is raised, replace the RTBM.","G":"HW issue","H":"LE0-21691, LE0-18189"},{"A":"2. Radio & Antenna","B":"2.6 Symptom: Waiting for antenna connection","DTC":"B153904","D":"【SOP】ECU Reset: \n Connect diagnostic tool and perform \"ECU Reset\" to trigger RTBM system restart.","E":"Upgrade to the target software.","G":"SW issue","H":"LE0-19321, LE0-18343, LE0-18920"},{"A":"3. Power & BUB","B":"3.1 SOH check abnormal power consumption (Sleep triggers SOH, draining BUB)","DTC":"B15F000, B15F200","D":"[SOP] \n 1. Capture spy log. \n 2. The BUB temperature needs to be above 15 degrees. Please start the car engine, charge the BUB for 4 hours, and then turn off the engine to stop charging. At this moment, the car is in a key-on state. Because the voltage rises, the DTC should be repaired. If the BUB cannot be charged, please execute step 3. \n 3. After capturing the 2nd spy log, replace the BUB (backup battery), and use the diagnostic tool to execute BUB_TEST-BUB replaced(DD03) and BUB_SOH_TEST_RESET-data reset (DD02).","E":"/!!!\\ According to Kris, please DO NOT disclose anything related to BUB SOH issue to STLA. \n Any discution related to this topic, please consult Kris at the first time.","G":"SW issue","H":"LE0-24037, LE0-23392, LE0-23360, LE0-22996, LE0-22787, LE0-22710, LE0-21054, LE0-18899, LE0-17570"},{"A":"3. Power & BUB","B":"3.2 Main battery abnormal power drop (Vehicle 12V drops causing BUB to start boost and drain)","DTC":"B15F000, B15F200","D":"[SOP] \n 1. Capture spy log. \n 2. Please ask the Dealer to strictly troubleshoot the cause of vehicle side leakage (such as F4 fuse) or replace the 12V (main battery) first, to repair the vehicle power supply. \n 3. The BUB temperature needs to be above 15 degrees. Please start the car engine, charge the BUB for 4 hours, and then turn off the engine to stop charging. At this moment, the car is in a key-on state. Because the voltage rises, the DTC should be repaired. If the BUB cannot be charged, please execute step 4. \n 4. After capturing the 2nd spy log, replace the BUB (backup battery), and use the diagnostic tool via OBS port to execute BUB_TEST-BUB replaced(DD03) and BUB_SOH_TEST_RESET-data reset (DD02).","E":"This is a vehicle side power supply issue, not an equipment anomaly. Not RTBM issue.","G":"Not RTBM","H":"LE0-23512, LE0-23039, LE0-23005, LE0-22645, LE0-22146, LE0-19873, LE0-19263, LE0-19036"},{"A":"3. Power & BUB","B":"3.3 MCU abnormal reboot power consumption (occurred 100 times Crash reverted to FTM version unable to sleep)","DTC":"B1002, B1000","D":"[SOP] \n (1) Forced Cold Boot. Must completely power off the vehicle (Disconnect BUB backup battery & then disconnect 12V main battery), let it sit and reconnect, to break the infinite Reset loop. \n (2) Then execute OTA. \n [Q&A] \n Q: What to do if it has reverted to FTM? \n A: Even if the MCU has reverted to the FTM (Factory Test Mode) version, as long as the above Cold Boot is executed to break the loop and enter the Nominal state, the FTM version still has network connectivity, and can directly dispatch OTA upgrade to SOP2 12.4 or later version via CVMP to repair, without replacing the RTBM.","E":"Fix the reboot issue caused by MCU UART Level shift anomaly (LE0-13492).","G":"SW issue","H":"LE0-18985, LE0-18675, LE0-18668, LE0-18667, LE0-13492"},{"A":"4. Connectivity","B":"4.1 VSM time supply error causes certificate expiration (Vehicle VSM sends wrong time such as 2070, causing RTBM to misjudge certificate as expired)","DTC":"U1EF500","D":"[SOP] \n 1. Please ask Dealer to check if the vehicle system time is severely abnormal (such as displaying 2070 or 2020). \n 2. If yes, this is a vehicle VSM anomaly, do not replace RTBM. \n 3. Please ask Dealer to troubleshoot VSM.","E":"Clarify VSM time supply logic, RTBM side improve SecureTime fetching foolproof mechanism.","G":"Not RTBM (VSM)","H":"LE0-23898"},{"A":"4. Connectivity","B":"4.2 Certificate file lost due to factory power outage (Improper power off during production causes internal .0 file to be truly lost, causing certificate error)","DTC":"U1EF500","D":"[SOP] \n 1. If vehicle time is normal, clear DTC, turn off the vehicle and disconnect power for more than 5 minutes, then repower. \n 2. If U1EF5-00 is still Permanent after repowering, it represents RTBM internal certificate is corrupted and cannot be repaired via OTA. \n 3. Please directly replace with a new RTBM, and return the old machine to the original factory for rewriting repair.","E":"Check paired existence logic of .0 and .pem files, optimize factory power off foolproof mechanism, factory side uses dedicated tool to repair.","G":"SW issue / HW Factory","H":"LE0-24059, LE0-20401, LE0-20364, LE0-19913, LE0-18750"},{"A":"4. Connectivity","B":"4.3 Wi-Fi hardware or storage full (MT6630 failure or /data full)","DTC":"B154D00","D":"[SOP]\n 1.Turn off the rear window heater to rule out EMI.\n 2.Execute Cold Boot (disconnect the BUB first, then the 12V battery).\n 3.If the DTC B154D-00 is still present after repowering, it is judged as hardware damage. Please ask the Dealer to try replacing with a brand new RTBM. \n 3A. [If the issue is resolved after replacing with a new unit]: Please return the removed defective old unit to FIH for chip physical destructive analysis. \n 3B. [If it still fails after replacing with a new unit]: If the issue persists, escalate to STLA for IVI inspection.","E":"If RTBM is returned, it should be analyzed by SW first, and then given to HW for destructive analysis.","G":"HW / SW / Not RTBM","H":"LE022-11797, LE022-4997, LE0-24020, LE0-23942, LE0-23328, LE0-19318"},{"A":"4. Connectivity","B":"4.4 NAD / SoC eMMC communication failure (SOC IC does not output UART signal or NAND anomaly)","DTC":"B15E5","D":"[SOP] If after software restart and power off are invalid, it belongs to pure hardware level damage, please replace RTBM module and send it back for analysis.","E":"Hand over to WNC for NAND Flash analysis.","G":"HW issue","H":"LE0-24118, LE0-23533, LE0-17260"},{"A":"5. Navigation","B":"5.2 SLI service not activated / save failed (Engine turned off during activation causing failure to start)","DTC":"B147400","D":"[SOP] Recommend STLA to activate SLI service via CVMP server to recover, which dealer does not have the right to do so.\n => To check with SLTA for server activation issues, who will be the contact for Warranty issue\n\nPlease ensure RTBM is in following state when performing SLI activation via CVMP:\nEngine ON, Nominal status, Network connected","E":"Improve File-saving mechanism to ensure saving can be completed even if engine is turned off.","G":"SW issue","H":"LE0-24070, LE0-24057, LE0-21863, LE0-19648, LE0-19430"},{"A":"6. eCall","B":"6.1 Calibration parameter EEPROM lost (Data corruption causes F182 to restore default value triggering red light)","DTC":"B100051","D":"[SOP] \n First step:\n 1. Power off/on main battery & BuB\n If not to work >\n 1. Refer to STLA suggestion for OTA: (1) to do a ticket for BDOTA to create a calibration ota for this vin (2) inform the customer to accept the ota proposal coming in the next days \n 2. If OTA is not possible, then dealer needs to replace RTBM","E":"OTA to new version SOP 4.1 SW, Calibration Log Record mechanism already added backup.","G":"SW issue","H":"LE0-24058, LE0-21056, LE0-18165"},{"A":"6. eCall","B":"6.4 Black screen and A-call not working issue => The 2 symptoms are irrelevant","DTC":"B16F900","D":"[SOP] \n 1. Action for Black Screen Issue: \n Evidence: If B16F9-00 is raised, the RTBM showing XG icon from IVI monitor, it's the IVI websocket connection failed. \n Action: Require IVI team to confirm the issue of failing to establish websocket connection with RTBM\n 2. Action for aCall not working: \n (1) Dealer to long press 2 to 60 seconds to trigger aCall/eCall, to see whether aCall not working symptom is fixed. \n (2) If aCall is still not working after long press, then Export SPY.","E":"Require IVI team to confirm the DTC B16F9-00 issue of failing to establish websocket connection with RTBM","G":"Not RTBM","H":"LE0-23907"},{"A":"7. Pending etc.","B":"7.1 Wait to provide Log or return equipment (Pending Data)","DTC":"TBD","D":"[SOP] Need to distinguish SOP for IVI R1/R2\n Standard SPY capture procedure when the network is connected: Action Export SPY \n 1. Confirm USB format: IVI only supports FAT32 format. \n 2. Confirm SPY List generates records then export SPY LOG. \n [Q&A] \n Q: How to capture if the network is disconnected? \n A: If you cannot export SPY directly, please try Cold Boot (first unplug BUB and main power 12V), confirm there is a 4G icon and SPY Log List, then export SPY Log again.","E":"","G":"Pending","H":"LE0-24119, LE0-23940, LE0-23880, LE0-23782, LE0-23336, LE0-23172, LE0-22905, LE0-22836, LE0-22758, LE0-22734, LE0-22644, LE0-22643, LE0-22157, LE0-21650, LE0-21498, LE0-21044, LE0-20383, LE0-20366, LE0-19751, LE0-18757, LE0-23943"}];
+
+// ════════════════════════════════════════════════
+//  DATA — DTC MANUAL V2_20260608
+//  Cols: E=Description, F=亮紅燈, G=Root cause,
+//        K=End user why, L=Dealer check, M=Terminate
+// ════════════════════════════════════════════════
+const DTC_MANUAL = {"B15E6-62":{"E":"Set-up of Mutual authentification between VSM and Telematic module failed - Signal compare failure","F":"","G":"RTBM/VSM","K":"1. MASCOM Key Programming in OD2 incomplete. 2. CAN communication problem between RTBM and VSM. 3. RTBM or VSM software problem.","L":"Using the Diag tool: 1. Execute RC 0701 on RTBM and check the result (OK/NOK). 2. Execute RC 0700 on VSM and check the result (OK/NOK).","M":"1. Perform MASCOM Key Programming: a. VSM RC 0700, check result: OK/NOK b. RTBM RC 0701, check result: OK/NOK 2. If still NOK, try OTA updating the SW of RTBM and VSM, then repeat step 1. 3. If still NOK, try replacing RTBM in sequence, then repeat step 1. 3. If still NOK, try replacing VSM in sequence, then repeat step 1."},"B15C5-62":{"E":"Set-up of Mutual authentification between VSM and Telematic module failed - Signal compare failure","F":"","G":"RTBM/VSM","K":"1. MASCOM Key Programming in OD2 incomplete. 2. CAN communication problem between RTBM and VSM. 3. RTBM or VSM software problem.","L":"Using the Diag tool: 1. Execute RC 0701 on RTBM and check the result (OK/NOK). 2. Execute RC 0700 on VSM and check the result (OK/NOK).","M":"1. Perform MASCOM Key Programming: a. VSM RC 0700, check result: OK/NOK b. RTBM RC 0701, check result: OK/NOK 2. If still NOK, try OTA updating the SW of RTBM and VSM, then repeat step 1. 3. If still NOK, try replacing VSM in sequence, then repeat step 1."},"B152F-12":{"E":"Wired connexion Airbag defect: Circuit Short to Battery","F":"V","G":"RTBM/Airbag","K":"Airbag wired link short circuit (Vbatt)","L":"1. Confirm the status of the Airbag wired link (main connector)","M":"1. Repair the Airbag wired link (main connector). 2. Replace the RTBM."},"B152F-13":{"E":"files system header","F":"V","G":"RTBM/Airbag","K":"Airbag wired link circuit open","L":"1. Confirm the status of the Airbag wired link (main connector). 2. Confirm the status of the Airbag ECU.","M":"1. Repair the Airbag wired link (main connector). 2. Reinstall the Airbag ECU. 3. Replace the RTBM."},"B152F-11":{"E":"Wired connexion Airbag defect: circuit short to ground","F":"V","G":"RTBM/Airbag","K":"Airbag wired link short circuit (Ground)","L":"1. Confirm the status of the Airbag wired link (main connector)","M":"1. Repair the Airbag wired link (main connector). 2. Replace the RTBM."},"B2E3D-87":{"E":"Loss of INFO_CRASH or PIETON information : missing message Defaut distant Info INFO_CRASH or PIETON : Message manquant","F":"V","G":"VSM/Airbag/RTBM","K":"The airbag is faulty or not installed.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the DTC related to the Airbag. 2. Check if the Airbag is installed correctly.","M":"1. Install Airbag correctly. 2. OTA update Support. 3. Replace Airbag."},"U1815-64":{"E":"Lack of coherence / plausibility ETAT_INFO_CRASH frame : signal plausibility failure","F":"V","G":"VSM/Airbag/RTBM","K":"There's a problem with the airbag.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the DTC related to the Airbag. 2. Check if the Airbag is installed correctly.","M":"1. Install Airbag correctly. 2. OTA update Support. 3. Replace Airbag."},"U2132-02":{"E":"Airbag signal failure on ETAT_INFO_CRASH frame -General Signal Failure","F":"V","G":"VSM/Airbag/RTBM","K":"There's a problem with the airbag.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the DTC related to the Airbag. 2. Check if the Airbag is installed correctly.","M":"1. Install Airbag correctly. 2. OTA update Support. 3. Replace Airbag."},"B1507-11":{"E":"Aerial n°1 input fault - Short circuit- (CC-)","F":"","G":"RTBM","K":"Broadcast ANT1 short circuit (Ground)","L":"1. Confirm Broadcast ANT1 status","M":"1. Correctly install Broadcast ANT1. 2. Replace RTBM."},"B1507-13":{"E":"Aerial n°1 input fault -Open circuit (OC)","F":"","G":"RTBM","K":"Broadcast ANT1 circuit open","L":"1. Confirm Broadcast ANT1 status","M":"1. Correctly install Broadcast ANT1. 2. Replace RTBM."},"B1508-12":{"E":"Aerial n° 2 input fault - short circuit +battery","F":"","G":"RTBM","K":"Broadcast ANT2 short circuit (Vbatt)","L":"1. Confirm Broadcast ANT2 status","M":"1. Correctly install Broadcast ANT2. 2. Replace RTBM."},"B1508-11":{"E":"Aerial n° 2 input fault - short circuit to ground","F":"","G":"RTBM","K":"Broadcast ANT2 short circuit (Ground)","L":"1. Confirm Broadcast ANT2 status","M":"1. Correctly install Broadcast ANT2. 2. Replace RTBM."},"B1508-13":{"E":"Aerial n° 2 input fault-Circuit open","F":"","G":"RTBM","K":"Broadcast ANT2 circuit open","L":"1. Confirm Broadcast ANT2 status","M":"1. Correctly install Broadcast ANT2. 2. Replace RTBM."},"B15C1-01":{"E":"Defect internal on broadcast preampli antenna - general electrical failure","F":"","G":"RTBM","K":"Broadcast ANT1 error","L":"1. Confirm Broadcast ANT1 status","M":"1. Correctly install Broadcast ANT1. 2. Replace RTBM."},"B164F-4B":{"E":"Aerial number 2 supply chip - Overtemperature","F":"","G":"RTBM","K":"Broadcast ANT2 overheating","L":"1. Confirm Broadcast ANT2 status","M":"1. Correctly install Broadcast ANT2. 2. Replace RTBM."},"B1539-04":{"E":"Radio Module failure - System Internal Failures","F":"","G":"RTBM","K":"1. Tuner init fail \n (1) Jasmin library callback fail (failed to power on or other errors) \n (2) Jasmin library no response \n 2. Broadcastdaemon detects Jasmin library no response \n 3. Jasmin library watchdog timeout trigger (Jasmin library crashes, functionality is unavailable; Jasmin library has a WD detection mechanism to respond as quickly as possible when an error occurs)","L":"1. When this DTC occurs, the broadcastdaemon will automatically recover. Check if it has recovered. If the DTC keeps raising, then check if there is a hardware problem. \n 2. Capture spy logs, BBS logs, and use CAN trace back to FIH SW for analysis.","M":"1. The broadcast daemon will automatically initiate a recovery mechanism; killing the daemon will automatically restore it. \n 2. If the DTC keeps raising and cannot recover, check for hardware problems and replace the RTBM."},"B1654-13":{"E":"Failure of the temperature sensor of the Backup Battery - Open load","F":"V","G":"RTBM","K":"The thermal sensor circuit is open.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Check for hardware problems. 2. Replace the BUB thermal circuit. If that doesn't work, replace the BUB. If that still doesn't work, replace the RTBM."},"B1654-11":{"E":"Failure of the temperature sensor of the Backup Battery - Short circuit to ground","F":"V","G":"RTBM","K":"thermal sensor circuit short to GND","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Check for hardware problems. 2. Replace the BUB thermal circuit. If that doesn't work, replace the BUB. If that still doesn't work, replace the RTBM."},"B1654-12":{"E":"Failure of the temperature sensor of the Backup Battery - Short Circuit to VBat","F":"V","G":"RTBM","K":"thermal sensor line short to battery","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Check for hardware problems. 2. Replace the BUB thermal circuit. If that doesn't work, replace the BUB. If that still doesn't work, replace the RTBM."},"B15F0-00":{"E":"Defect backup battery : Charge threshold between low and very low level - No subtype information","F":"V (Blinking)","G":"RTBM","K":"Low, 3.7V > BUB voltage >= 3.6V, this DTC will be raised in this range.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Please remove the BUB and check the voltage. 2. If the voltage cannot be returned to the expected level, replace the BUB."},"B15F1-13":{"E":"Defect backup battery-open load","F":"V","G":"RTBM","K":"When the BUB voltage is less than 0.5V, this DTC will be activated.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Please remove the BUB and check the voltage. 2. If the voltage cannot be returned to the expected level, replace the BUB."},"B1649-00":{"E":"Warn-out Backup Battery - No subtype information Battery de secours usée - Non caractérisé","F":"V","G":"RTBM","K":"A BUB health check will trigger this DTC if the BUB is damaged.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Remove the BUB and check the voltage. 2. If the voltage cannot return to the expected level, replace the BUB. 3. If the voltage returns to the expected level but the DTC still raises, replace the BUB."},"B1650-96":{"E":"Defect of the ECU charging module - Component internal failure (96)","F":"V","G":"RTBM","K":"Read the charging IC ID value; if it cannot be read, this DTC will be raised.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"Replace RTBM"},"B1651-00":{"E":"Defect of the backup battery : Insufficient Charge threshold - No subtype information","F":"V","G":"RTBM","K":"When the tool is low, 2V > BUB voltage >= 0.5V, this DTC will be raised.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Please remove the BUB and check the voltage. 2. If the voltage cannot be returned to the expected level, replace the BUB."},"B1652-00":{"E":"Back-up battery load time fault - No subtype information","F":"V","G":"RTBM","K":"The BUB charging time exceeds 6 hours, and the DTC will be raised when charging stops.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Please remove the BUB and check the voltage. 2. If the voltage cannot be returned to the expected level, replace the BUB."},"B15F2-00":{"E":"Defect backup battery: load threshold very low - No subtype information","F":"V","G":"RTBM","K":"Very low, 3.6V > BUB voltage >= 2V, this DTC will be raised during this range.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Please remove the BUB and check the voltage. 2. If the voltage cannot be returned to the expected level, replace the BUB."},"B1653-00":{"E":"Defect backup battery: Charge threshold too high - No subtype information","F":"V","G":"RTBM","K":"Too high, BUB voltage >= 4.1V, this DTC will be triggered within this range.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"1. Clear the circuit. 2. If the DTC raise does not resolve, remove the bubber and check the voltage. 3. If the voltage does not return to the expected level, replace the bubber. 4. If the DTC raise persists after replacing the bubber, replace the RTBM."},"B15C0-11":{"E":"Defect of the internal sensor temperature - Short circuit to Ground","F":"","G":"RTBM","K":"ECU temperature sensor short circuit (Ground)","L":"N/A (This is on the board and requires disassembly for inspection).","M":"Replace RTBM"},"B1655-00":{"E":"Unknown backup battery or electrical fault of its coding line - no subtype information","F":"V","G":"RTBM","K":"The inability to identify the BUB ID SW, based on the detection conditions provided by HW, is as follows: 1. The ADC value of a certain pin is converted into a specific voltage. 2. The RTBM reads this voltage to identify the brand. 3. If it is not a brand designated by BUB, this DTC will be displayed.","L":"1. Check the OD2/CC4 production history. 2. Capture spy logs, BBS logs, and CAN traces back to FIH SW for analysis.","M":"If changing the BUB ID line doesn't work, try changing the BUB line; if that still doesn't work, try changing the RTBM line."},"U1FB9-88":{"E":"HS7/FD7 CAN network: Control unit BusOff-Bus Off Reseau HS7/CAN FD7: Calculateur BusOff-Bus Off","F":"","G":"CAN BUS","K":"CAN BUS had busoff","L":"check can bus situation, ex. other ecu or open/short on can bus","M":"check can bus situatioin is normal"},"U1FB7-13":{"E":"HS7/FD7 CAN network: Control unit Mute - Open Circuit","F":"","G":"RTBM","K":"CAN Frmae 0x3a9 transmit error Maybe RTBM is abnormal","L":"Check can trace","M":"check 0x3a9 can frame send per 200ms on can bus maybe reset RTMB"},"U1FB8-87":{"E":"HS7/FD7 CAN network: Body control unit frame is confirmed absent - Missing message","F":"","G":"VSM","K":"Missing CAN Frame 0x36 VSM is abnormal","L":"check vsm situation and can trace for 0x36 can frame","M":"check 0x36 can frame send per 100ms on can bus maybe reset VSM"},"B155B-04":{"E":"Failure of the telematic unit: box privacy key damaged – system internal failures","F":"","G":"RTBM","K":"ESIM HW Module Exception","L":"1. Collect the output: `adb shell \"openssl engine /usr/lib/libvendorEngine.so -pre get_state\"` 2. Ask the reseller to capture spy logs/sec logs and send them back to FIH SW for analysis.","M":"1. Ignition off. 2. Power on again to clear the DTC. Wait 5 minutes and check if the DTC is raised. 3. If it is still raised, try an OTA software update. 4. If the DTC is still raised, replace the RTBM."},"U1EF5-00":{"E":"Defect Certificate Error - no subtype information","F":"","G":"RTBM","K":"1. System time error 2. VSM SecureTime error 3. Certificate revoked by STLA 4. SOC EFUSE error","L":"1. System time must be correct. 2. SecureTime sent by VSM must be correct. 3. Certificate has not been revoked. 4. Please have the reseller capture spy logs/sec logs and send them back to FIH SW for analysis.","M":"1. Verify the system time is correct. 2. Verify the SecureTime sent by VSM is correct. 3. Verify the certificate has not been revoked. 4. Ignition off. 5. Power on again to clear the DTC, wait 5 minutes and check if the DTC is raised. 6. If it is still raised, try an OTA software upgrade. 7. If the DTC is still raised, replace the RTBM."},"B15E4-00":{"E":"Missing or Corrupted signed file - no subtype information","F":"","G":"RTBM","K":"1. Wrong SW image is flashed during OTA (unlikely) 2. Corruption on storage where SW image is installed (unlikely) 3. Hacker trying to install illegitimate image (unlikely) 4. Trying to install non-permitted bundles","L":"1. Incorrect SW image: device will not be able to boot and only DTC will be raised 2. TA verify fail: All activity that requires any TrustZone capability will be unavailable 3. 3rd party bundle: 3rd party bundle failed to start","M":"1. OTA to install correct bundles. 2.Return to factory to reflash SW image"},"B15E5-56":{"E":"Incorrect OS/Software configuration - Invalid / Incompatible configuration Configuration incorrecte du système d'exploitation / Logiciel - Configuration invalide / incompatible","F":"","G":"RTBM","K":"1. Wrong system SW image is flashed during OTA (unlikely) 2. Corruption on storage where SW image is installed (unlikely) 3. Hacker trying to install illegitimate image (unlikely)","L":"1. Incorrect SW image: device will not be able to boot and only DTC will be raised 2. Firewall binary: DTC will be raised","M":"Return to factory to reflash SW image"},"B15B1-12":{"E":"Ecall push default: Circuit Short to Battery","F":"V","G":"ecall button","K":"ecall button Circuit Short to Battery","L":"Check if the ecall button circuit is short to battery.","M":""},"B15B2-12":{"E":"Call push default : Circuit Short to Battery Défaut du push d'appel d'assistance : Court circuit au +batterie","F":"","G":"call button","K":"acall button Circuit Short to Battery","L":"Check if the call button circuit is short to battery.","M":""},"B15B1-13":{"E":"Ecall push default : circuit open Défaut du push d'appel d'urgence : Circuit ouvert","F":"V","G":"ecall button","K":"The call button is not connected.","L":"Check if the ecall button is properly connected.","M":""},"B15B1-00":{"E":"Ecall push default : no subtype information Défaut du push d'appel d'urgence : non caractérisé (push Ecall locked more than one minute)","F":"V","G":"ecall button","K":"ecall button (click key)","L":"Check if the ecall button is stuck.","M":""},"B15B2-00":{"E":"Acall push default : no subtype information Défaut du push d'appel d'assistance : non caractérisé (push Acall locked more than one minute)","F":"","G":"call button","K":"call button key","L":"Check if the call button is stuck.","M":""},"B15C0-12":{"E":"Defect of the internal sensor temperature - Short circuit to Battery Defaut du capteur interne de temperature - Court circuit au + Batterie FIH -> Due to the internal thermal sensor is inside MTK 2731. The thermal reading is coming from MTK SoC not from outside circuity. So, no open or short to ground will happen.","F":"","G":"RTBM","K":"ECU temperature sensor short circuit (Vbatt)","L":"N/A (This is on the board and requires disassembly for inspection).","M":"Replace RTBM"},"B1542-4B":{"E":"Telecommunication module failure - Overtemperature","F":"V","G":"RTBM","K":"1. Ambient temperature too high. 2. RTBM malfunction (software or hardware).","L":"1. Check if the ambient temperature is too high. 2. Check if the RTBM casing is overheating. 3. Capture the spy log and send it to the FIH SW for confirmation.","M":"1. Ignition off, let the RTBM cool down for 15 minutes. 2. Power on again to clear the DTC, wait 10 minutes and then check if the DTC has been raised. 3. If it is still raised, try an OTA software update. 4. If an OTA update fails (due to overheating) or the DTC remains raised, replace the RTBM."},"B15C0-13":{"E":"Defect of the internal sensor temperature - open circuit Defaut du capteur interne de temperature - circuit ouvert STLA 03.04.2023: Why is the monitoring strategy NA? Is there really no possibilty to get an electrical issue with this sensor (PCB issue, weld issue?) FIH -> Due to the internal thermal sensor is inside MTK 2731. The thermal reading is coming from MTK SoC not from outside circuity. So, no open or short to ground will happen.","F":"","G":"RTBM","K":"ECU temperature sensor circuit open","L":"N/A (This is on the board and requires disassembly for inspection).","M":"Replace RTBM"},"B1003-00":{"E":"Remote encoding fault not configured - no subtype information","F":"V","G":"RTBM","K":"1. OTA failed to complete the OTA DOT. 2. The technician used the DIAG tool to rewrite DID 0x210X, but did not rewrite DID 0x2901.","L":"Capture the spylog and send it to FIH SW for confirmation.","M":"Use the DIAG tool to rewrite DID 0x210X and DID 0x2901."},"B1000-51":{"E":"Calibration fault-Not programmed","F":"V","G":"RTBM","K":"1. OTA upgrade CAL failed. 2. RTBM Flash/EEPROM corrupted.","L":"1. Diag/CAN Bus Verification: Read DID F0FE and F182 and verify that no NRC (Negative Response Code) or read errors occur.\n2. Check DID F182, if the value is 96FFFFFF80, the RTBM has lost its CAL ref.","M":"1. Burn CAL using STLA Diag tool 2. Upgrade CAL via OTA"},"U1F00-00":{"E":"Not historized defect event - No subtype information","F":"","G":"CAN/VSM","K":"When any DTC is triggered or recovered for the first time, and JDD/DEH receives (0xF6, 0x236/0x3B6), JDD/DEH will send 0x4BC to VSM; however, VSM does not respond with ACK (0x476).","L":"1. Clear DTC fault codes. 2. Turn off ignition (Ignition OFF), wait at least 5 minutes, then turn ignition on (Ignition ON), or perform an RTBM ECU reset. 3. Intentionally trigger a DTC (e.g., disconnect the Ethernet cable) (remember to restore it after triggering), and read the DTC after 5 seconds. If the DTC still exists, first check for CAN-related DTCs and rule out CAN issues. 4. If there are no CAN issues, check for DTC absences in the VSM or other ECUs. Check if the CAN logs 0x4BC, 0x476 to confirm if the problem is with the VSM. 5. Check the DTCs and resolve VSM issues.","M":"The status can only be cleared by sending a Clear DTC."},"B1477-00":{"E":"Loss or inconsistency content of Audio ECNR file (Echo Cancellation Noise Reduction) - No subtype information Perte or contenu errone du fichier Audio ECNR (Reduction du Bruit avec Annulation Echo) - Non caractérsié","F":"V","G":"RTBM","K":"ECNR archives damaged","L":"Diag/CAN Bus Verification: Read DID F0FE and F182 and verify that no NRC (Negative Response Code) or read errors occur.","M":"1. Burn CAL using STLA Diag tool 2. Upgrade CAL via OTA"},"B12CC-00":{"E":"Loss or inconsistency content of the radio file - No subtype information Perte or contenu errone du fichier radio - Non caractérisé","F":"","G":"RTBM","K":"CNF archives damaged","L":"1. Confirm the existence of `/efs/calibration/radio_param/v_current`. If it exists, check if `Cnf.bin` exists in this directory. \n 2. Capture spy logs and BBS logs and analyze them in FIH SW.","M":"1. Crate CAL using STLA Diag tool \n 2. Upgrade CAL via OTA"},"U1471-00":{"E":"Ethernet 1 network: IVI MAC layer Frame check sequence failure - No subtype information","F":"","G":"STLA Plant","K":"An increase in network packet error rate (FCS_Error_Rate) has occurred in the frame data transmitted by IVI.","L":"Data error rates are usually caused by poor wiring, so please check the wiring of the Ethernet cable connecting the RTBM and IVI.","M":"1. Clear the DTC globally, then restart the RTBM and IVI. 2. If the DTC persists, check the Ethernet harness, replace it, and restart the RTBM/IVI. 3. If the DTC still exists, try an OTA upgrade to the Service Controller (SW), then restart the RTBM/IVI. 4. If the DTC still exists, replace the RTBM or IVI."},"U1474-00":{"E":"Ethernet 1 network: physical layer default - No subtype information","F":"","G":"RTBM/IVI/Ethernet Cable","K":"1. Poor or loose wiring harness connection. 2. Briefly wakes up via SMS, then falls back asleep.","L":"1. Check if the IVI functions are working properly, such as turner, 4G icon, Wi-Fi, positioning, etc. 2. Confirm if it's a brief SMS wake-up followed by sleep. 3. Check if the connector has poor contact.","M":"1. Clear the DTC globally, then restart the RTBM and IVI. 2. If the DTC persists, check the Ethernet harness, replace it, and restart the RTBM/IVI. 3. If the DTC still exists, try an OTA upgrade to the Service Controller (SW), then restart the RTBM/IVI. 4. If the DTC still exists, replace the RTBM or IVI."},"U1477-87":{"E":"Ethernet 1 network: IVI message is confirmed absent - Missing message","F":"","G":"IVI","K":"A decrease in network packet accuracy (ECU_ABS_Rate) has occurred in the frame data transmitted by IVI.","L":"Check if the IVI functions are working properly, such as tuner, 4G icon, Wi-Fi, positioning, etc.","M":"1. Clear the DTC globally, then restart the RTBM and IVI. 2. If the DTC persists, check the Ethernet harness, replace it, and restart the RTBM/IVI. 3. If the DTC still exists, try an OTA upgrade to the Service Controller (SW), then restart the RTBM/IVI. 4. If the DTC still exists, replace the RTBM or IVI."},"B15C4-13":{"E":"Internal telecommunication antenna 1 (LTE1) defect - Open circuit (CO)","F":"V","G":"RTBM","K":"RF ANT (MAIN) circuit open","L":"1. Confirm RF ANT (MAIN) status","M":"1. Correctly install the RF ANT (MAIN). 2. Replace the RTBM."},"B15C4-11":{"E":"Internal telecommunication antenna 1 (LTE1) defect - Short Circuit to Ground (SC-)","F":"V","G":"RTBM","K":"RF ANT (MAIN) Short circuit (Ground)","L":"1. Confirm RF ANT (MAIN) status","M":"1. Correctly install the RF ANT (MAIN). 2. Replace the RTBM."},"B15AC-12":{"E":"Defect of the Ecall indicator LED : Circuit Short to Battery","F":"V","G":"RTBM","K":"Green LED circuit short circuit (Vbatt)","L":"1. Confirm LED module status. 2. Confirm LED circuit status (main connector).","M":"1. Install the LED module correctly. 2. Repair the LED wiring (main connector)."},"B15AC-11":{"E":"Defect of the Ecall indicator LED - Short circuit to ground","F":"V","G":"RTBM","K":"Green LED circuit short circuit (Ground)","L":"1. Confirm LED module status. 2. Confirm LED circuit status (main connector).","M":"1. Install the LED module correctly. 2. Repair the LED wiring (main connector)."},"B15AC-17":{"E":"[FIH26022024] (For EA) Defect of the Ecall indicator LED - circuit voltage above threshold","F":"V","G":"RTBM","K":"Green LED power supply malfunction","L":"1. Confirm LED module status. 2. Confirm LED power supply status.","M":"1. Correctly install the LED module. 2. Fix LED power supply issues."},"B15AB-12":{"E":"Defect in the warning indicator LED : Circuit Short to Battery","F":"","G":"RTBM","K":"Red LED circuit short circuit (Vbatt)","L":"1. Confirm LED module status. 2. Confirm LED circuit status (main connector).","M":"1. Install the LED module correctly. 2. Repair the LED wiring (main connector)."},"B15AB-11":{"E":"Defect in the warning indicator LED: Short circuit to ground","F":"","G":"RTBM","K":"Red LED circuit short circuit (Ground)","L":"1. Confirm LED module status. 2. Confirm LED circuit status (main connector).","M":"1. Install the LED module correctly. 2. Repair the LED wiring (main connector)."},"B15AB-17":{"E":"[FIH26022024] (For EA) Defect in the warning indicator LED -circuit voltage above threshold Défaut du voyant de dysfonctionnement - surtension électrique","F":"","G":"RTBM","K":"Red LED power supply malfunction","L":"1. Confirm LED module status. 2. Confirm LED power supply status.","M":"1. Correctly install the LED module. 2. Fix LED power supply issues."},"B15AA-12":{"E":"External loudspeaker failure : Circuit short to battery Defaut Haut Parleur Externe - Court circuit au + batterie","F":"V","G":"RTBM/Speaker","K":"Short circuit (Vbatt)","L":"1. Confirm the speaker is connected correctly. 2. Test with a different speaker. 3. Replace the RTBM.","M":"1. Connect the speaker correctly. 2. Replace the speaker. 3. Replace the RTBM."},"B15AA-11":{"E":"External loudspeaker failure - Circuit short to ground Defaut Haut Parleur Externe - Court circuit à la masse","F":"V","G":"RTBM/Speaker","K":"Short circuit (Ground)","L":"1. Confirm the speaker is connected correctly. 2. Test with a different speaker. 3. Replace the RTBM.","M":"1. Connect the speaker correctly. 2. Replace the speaker. 3. Replace the RTBM."},"B15AA-13":{"E":"External loudspeaker failure : Circuit open Defaut Haut Parleur Externe - Circuit ouvert","F":"V","G":"RTBM/Speaker","K":"No speaker connection","L":"1. Confirm the speaker is connected correctly. 2. Test with a different speaker. 3. Replace the RTBM.","M":"1. Connect the speaker correctly. 2. Replace the speaker. 3. Replace the RTBM."},"B15AA-1A":{"E":"External loudspeaker failure : circuit resistance below threshold Defaut Haut Parleur Externe - Court circuit entre la broche SPK+ et SPK-","F":"V","G":"RTBM/Speaker","K":"SPK+ and SPK- short circuit","L":"1. Confirm the speaker is connected correctly. 2. Test with a different speaker. 3. Replace the RTBM.","M":"1. Connect the speaker correctly. 2. Replace the speaker. 3. Replace the RTBM."},"B15B3-4B":{"E":"Audio system amplifier : over temperature Système amplifier audio : sur chauffe","F":"V","G":"RTBM/Speaker","K":"IC temperature exceeds 200 degrees Celsius","L":"1. Replace RTBM","M":"1. Replace RTBM"},"B15B3-01":{"E":"Audio system amplifier: General Electrical Failure system amplificateur audio: Défaut général électrique","F":"V","G":"RTBM/Speaker","K":"Voltage greater than 22V","L":"1. Replace RTBM","M":"1. Replace RTBM"},"B1513-49":{"E":"Audio system internal amplifier operating fault: internal electronic failure","F":"V","G":"RTBM/Speaker","K":"1. Because of the occurrence of DTCs B15AA-12, B15AA-11, B15AA-13, B15AA-1A, B15B3-4B, and B15B3-01.","L":"1. Check for DTCs B15AA-12, B15AA-11, B15AA-13, B15AA-1A, B15B3-4B, and B15B3-01.","M":"1. Repair DTCs B15AA-12, B15AA-11, B15AA-13, B15AA-1A, B15B3-4B, and B15B3-01."},"B1004-04":{"E":"ECU Internal Failure - System Internal Failures","F":"V","G":"RTBM","K":"1. Damaged RTBM Flash/EEPROM","L":"1-1 Perform DTC Clear. 1-2 Perform ECU reset of RTBM. 1-3 Use UDS#19 to confirm the existence of the DTC. If a newer version of SW is available, try updating via OTA. 1-4 If the problem persists, replace the RTBM.","M":"1. Replace RTBM"},"B1505-13":{"E":"Microphone Input Failure - Circuit open Défaut entrée microphone - Circuit ouvert","F":"V","G":"RTBM/IVI","K":"Microphone pin MIC+ or MIC- circuit open","L":"1. Confirm the status of the microphone line (main connector). 2. Confirm the status of the microphone itself.","M":"1. Reinstall microphone 2. Replace RTBM"},"B1505-12":{"E":"Microphone Input Failure - Circuit short to battery Défaut entrée microphone - Court circuit au +Batterie","F":"V","G":"RTBM/IVI","K":"Microphone pin MIC+ or MIC- shorted (Vbatt)","L":"1. Confirm the status of the microphone line (main connector). 2. Confirm the status of the microphone itself.","M":"1. Reinstall microphone 2. Replace RTBM"},"B1505-11":{"E":"Microphone Input Failure - Circuit short to ground Défaut entrée microphone - Court circuit à la masse","F":"V","G":"RTBM/IVI","K":"Microphone pin MIC+ or MIC- short circuit (Ground)","L":"1. Confirm the status of the microphone line (main connector). 2. Confirm the status of the microphone itself.","M":"1. Reinstall microphone 2. Replace RTBM"},"B1505-1A":{"E":"Microphone Input Failure - Circuit resistance below threshold Défaut entrée microphone - Court circuit entre la broche + et broche -","F":"V","G":"RTBM/IVI","K":"Microphone pin MIC+ or MIC- docking","L":"1. Confirm the status of the microphone line (main connector). 2. Confirm the status of the microphone itself.","M":"1. Reinstall microphone 2. Replace RTBM"},"B15EE-01":{"E":"Main microphone power supply from head unit is lost - general electrical failure","F":"","G":"RTBM/IVI","K":"Microphone loses power from IVI","L":"1. Confirm the IVI connection status. 2. Confirm the status of the microphone itself. 3. Confirm the status of the microphone line (main connector).","M":"1. Connect IVI 2. Reinstall microphone 3. Replace RTBM"},"B1542-96":{"E":"NAD defect Telecommmunication module failure - Internal failure","F":"V","G":"RTBM","K":"1. System malfunction","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Replace RTBM"},"B15E2-96":{"E":"GSM module defect - Component internal failure Default du module GSM - Failure interne du composant","F":"V","G":"RTBM","K":"1. An error occurred in the underlying Modem/WNC function.","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Replace RTBM"},"B15ED-00":{"E":"Missing or Corrupted cellular network configuration file - no subtype information (00)","F":"V","G":"RTBM","K":"1. SIM card malfunction","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Replace RTBM"},"B146F-87":{"E":"No GNSS positioning available : missing message Position GNSS non disponible : message manquant","F":"V","G":"RTBM","K":"The vehicle has traveled a cumulative distance of more than 30km and GPS cannot locate it.","L":"1. Verify that the GPS antenna is installed correctly. \n2. Check the number of visible satellites in IVI engineering mode (debug -> navigation -> “sat visible”). \n3. Obtain the number of visible satellites by read DID D400 GNSS_CUR_SAT_VIEW. A value of at least 4-6 or more is recommended.","M":"1. Perform DTC Clear. 2. Perform an ECU reset of the RTBM. 3. Drive in an open area for at least 5 minutes and observe the DTC status. 4. If the DTC still exists or has not been updated, perform a software reload (SW loading). 5. Repeat step 3, drive 30km, and then read the DTC again. If the DTC still exists, replace the RTBM."},"B146E-29":{"E":"Defect in the GPS time and position information : invalid signal","F":"V","G":"RTBM","K":"GPS positioning data time and latitude/longitude format range incorrect.","L":"1. Check if functions on the IVI, such as the 4G icon, Wi-Fi, and Positioning, are working properly. 2. Check the system time. 3. Capture SPY LOG.","M":"1. Clear the DTC fault code. 2. Turn the ignition off and on again at least once, or perform an RTBM ECU reset. 3. Wait at least 5 minutes, then read the DTC. If the DTC persists, perform an RTBM OTA software update (if a new software is available). 4. Clear the DTC, wait at least 5 minutes, then read the DTC again. If the DTC persists, replace the RTBM unit."},"B1470-49":{"E":"Internal GNSS module failure - internal electronic failure Défaillance interne du module GNSS - Défaillance interne électronique","F":"V","G":"RTBM","K":"The MT6631 GPS module is unresponsive; this could be due to a SOC hardware issue or firmware boot failure.","L":"1. Check if functions on the IVI, such as 4G Icon, Wi-Fi, and Positioning, are working properly. 2. Spy log capture.","M":"1. Clear the DTC fault code. 2. Turn the ignition off and on again at least once, or perform an RTBM ECU reset. 3. Wait at least 5 minutes, then read the DTC. If the DTC persists, perform an RTBM OTA software update (if a new software is available). 4. Clear the DTC, wait at least 5 minutes, then read the DTC again. If the DTC persists, replace the RTBM unit."},"B1471-62":{"E":"Inconsistent positioning calculation of the GPS - signal comparison failure Calculated position GNSS - comparaison of signal error","F":"V","G":"RTBM","K":"Unusual displacement of GPS location points (e.g., more than 1 km within 3 seconds)","L":"1. Verify that the GPS antenna is installed correctly. \n2. Check the number of visible satellites in IVI engineering mode (debug -> navigation -> “sat visible”). \n3. Obtain the number of visible satellites by read DID D400 GNSS_CUR_SAT_VIEW. A value of at least 4-6 or more is recommended.","M":"1. Clear the DTC fault code. 2. Turn the ignition off and on again at least once, or perform an RTBM ECU reset. 3. Wait at least 5 minutes, then read the DTC. If the DTC persists, perform an RTBM OTA software update (if a new software is available). 4. Clear the DTC, wait at least 5 minutes, then read the DTC again. If the DTC persists, replace the RTBM unit."},"U1817-02":{"E":"Failure signal of ABS/ESP : General signal failure Défault de signal du calculation ABS/ESP : Défaut général d'un signal Nota :Default in signal FAULT_PULS.","F":"","G":"VSM/ABS/ESP/RTBM","K":"There is a problem with ABS/ESP.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the ABS/ESP related DTCs. 2. Check if the ABS/EPS is installed correctly.","M":"1. Correctly install ABS/EPS. 2. OTA upgrade SW. 3. Repair ABS/ESP."},"U1213-81":{"E":"CAN network: Invalid data received from brake control unit - Invalid serial data received Réseau CAN: Le calculateur UC Freinémet des données invalides - Données invalides reçues","F":"","G":"VSM/Brake ECU/RTBM","K":"There is a problem with the brake control unit.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the DTCs related to the brake control unit. 2. Check if the brake control unit is installed correctly.","M":"1. Correctly install the brake control unit. 2. Perform an OTA (Over-The-Air) update to save data. 3. Repair the brake control unit."},"B167F-96":{"E":"Internal defect in the Dead Reckoning module (only for RTBM step 2.2)","F":"V","G":"","K":"RTBM did not receive CAN frame 0xA6, 0x29, or the value is abnormal, or there is a CAN network error.","L":"1. Please have the dealer check the RTBM connectors for any looseness. 2. Please have the dealer retrieve the spy log and BBS log and send them back to FIH SW for analysis.","M":"1. Confirm that the device on the CAN BUS is properly connected. 2. Restart the RTBM."},"U1113-87":{"E":"IS/HS1 CAN network : brake control unit frame is confirmed absent Réseau CAN IS/HS1 : Trame du calculateur UC Frein confirm absente Nota : IS/HS1 CAN network is forward by VSM via the frame CDE_BSRF_2 who contains signals VITESSE_LACET_BRUTE","F":"","G":"VSM/Brake ECU/RTBM","K":"The brake control unit is faulty or not installed.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the DTCs related to the brake control unit. 2. Check if the brake control unit is installed correctly.","M":"1. Correctly install the brake control unit. 2. Perform an OTA (Over-The-Air) update to save data. 3. Repair the brake control unit."},"B1537-11":{"E":"GNSS aerial failure - Short circuit to ground (CC-) Défaut de l'antenne GNSS - Court-circuit à la mass Merge this DTC of RTBM SF with the DTC of RTBM EA","F":"V","G":"RTBM","K":"GNSS ANT short circuit (Ground)","L":"1. Confirm GNSS ANT status","M":"1. Correctly install the GNSS ANT. 2. Replace the RTBM."},"B1537-13":{"E":"GNSS aerial failure - Open circuit (CO) Défaut de l'antenne GNSS - Circuit ouvert Merge this DTC of RTBM SF with the DTC of RTBM EA","F":"V","G":"RTBM","K":"GNSS ANT circuit open","L":"1. Confirm GNSS ANT status","M":"1. Correctly install the GNSS ANT. 2. Replace the RTBM."},"B15E3-96":{"E":"Defect of the SIM card - Component internal failure","F":"V","G":"RTBM","K":"1. An error occurred in the underlying Modem/WNC function.","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Replace RTBM"},"B15EC-00":{"E":"Update of the SIM card failed - no subtype information (00)","F":"V","G":"RTBM","K":"1. The SIM profile APN configured in the OTA is incorrect. 2. There is an error in the underlying Modem/WNC function.","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Correctly configure SIM profile data and re-run SIM OTA. 2. Replace RTBM."},"B15EF-00":{"E":"SIM registration failure on the phone network - No subtype information","F":"V","G":"RTBM","K":"1. Entering an area with no signal (deep mountains/basement) 2. Malfunction of the underlying modem/WNC function","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Replace RTBM"},"B16F7-00":{"E":"OTA update : Non critical error during the set up of a new firmware - No subtype information","F":"","G":"RTBM","K":"OTA installation of Firmware failed","L":"1. Verify the validity of the FW DC package and the expiration of the credentials. 2. Verify that the FW DC package version is newer than RTBM. 3. Verify whether any anomalies occurred during the FW installation process. 4. Verify whether an AEE crash occurred during the FW installation process. 5. Verify whether NoCAN or CANSleep occurred during the FW installation process. 6. Verify whether other DTCs occurred simultaneously with this DTC. 7. Verify that the CAN reported by VSM during Nego is correct.\nNote:Delaer just can know the vehicle happend RTBM firmware OTA installation failed. The vehicle doesn't keep in update mode according to following list condition check then it means the OTA procedure is finished mostly.\n(a) Turn on Wi-Fi from IVI successfully \n(b) Using dealer's diagnostic tool cancollect RTBM's information(e.g. UIN, DTC, DID) successfully.\n(c) A-Call(make a call to STLA call center) can be dialed successfully","M":"The DTC will be cleared when install firmware successfully next time."},"B16FC-00":{"E":"OTA update failure of third party applications - No subtype information","F":"","G":"RTBM","K":"If happen unexpectedly resets(include main power off, can sleep etc.) during the installation, the removal, the update or the rollback of an Application, then on the next boot, the DTC will be raised.","L":"1. Confirm whether a power outage occurred during the OTA installation process. 2. Confirm whether a CAN OFF occurred during the OTA installation process. 3. Confirm whether any abnormalities occurred during the OTA installation process. 4. Confirm whether an AEE crash occurred during the OTA installation process. 5. Confirm whether NoCAN or CANSleep occurred during the OTA installation process. 6. Confirm whether other DTCs occurred simultaneously with this DTC.\nNote:Delaer just can know the vehicle happend unexpected reset interrupt event during RTBM 3rd party application OTA installation then failed. The vehicle doesn't keep in update mode according to following list condition check then it means the OTA procedure is finished mostly.\n(a) Turn on Wi-Fi from IVI successfully \n(b) Using dealer's diagnostic tool cancollect RTBM's information(e.g. UIN, DTC, DID) successfully.\n(c) A-Call(make a call to STLA call center) can be dialed successfully","M":"The DTC will be cleared when third party application OTA update successfully."},"B16FB-43":{"E":"OTA update failure: non volatile memory error - special memory failure","F":"","G":"RTBM","K":"When OTA update fail and status code is WRITE_FAILURE(include Firmware, Calibration, DOTE, Apps), the DTC will be raised.\n (We do not raise this DTC if we have any WRITE_FAILURE when rollback)","L":"Confirm whether a WRITE_FAILURE occurs during the OTA installation process.\nNote:Delaer just can know the vehicle happend  OTA installation failed. The vehicle doesn't keep in update mode according to following list condition check then it means the OTA procedure is finished mostly.\n(a) Turn on Wi-Fi from IVI successfully \n(b) Using dealer's diagnostic tool cancollect RTBM's information(e.g. UIN, DTC, DID) successfully.\n(c) A-Call(make a call to STLA call center) can be dialed successfully","M":"The DTC will be cleared if no WRITE_FAILURE happen next time. \n (This DTC is concern about the \"update\" process in OTA. We do not clear this DTC when rollback success)"},"B1F6A-00":{"E":"Saturation of non-volatile memory used for OTA update - No subtype information Saturation of non-volatile memory for OTA update - Non-caracting","F":"","G":"RTBM","K":"When update fail and status code is NOT_ENOUGH_SPACE, the DTC will be raised.","L":"Confirm that there is enough space for RTBM during the OTA installation process.\nNote:Delaer just can know the vehicle happend  OTA installation failed. The vehicle doesn't keep in update mode according to following list condition check then it means the OTA procedure is finished mostly.\n(a) Turn on Wi-Fi from IVI successfully \n(b) Using dealer's diagnostic tool cancollect RTBM's information(e.g. UIN, DTC, DID) successfully.\n(c) A-Call(make a call to STLA call center) can be dialed successfully","M":"The DTC will be cleared if no NOT_ENOUGH_SPACE happen next time."},"B16F9-00":{"E":"OTA update failure: connectivity problem with IVI Head Unit - No subtype information","F":"","G":"RTBM/IVI","K":"When heartbeat is timeout or no response from IVI, the DTC will be raised.","L":"Check if the connection(e.g. the T1 ethernet cable) between RTBM and IVI is normal. It can also double check whether the IVI is workable.","M":"The DTC will be cleared if IVI connect right."},"B16F6-00":{"E":"No authorization from the Body Control Unit / VSM to start the installation of the OTA update - No subtype information Pas d'autorisation donnée par BSI/VSM pour démarrer l'installation de la mise à jour OTA - Non caractérisé","F":"","G":"RTBM/VSM","K":"When negotiation failed, the DTC will be raised.","L":"1. Check following list CAN singals value for OTA2020(RTBM Step 1.x) or FOTA D-CROSS(RTBM Step 2.2)\n(a) OTA2020(RTBM Step 1.x):VEH_UPD_ST signal in VSM/BSI CAN trace 0x38b is 2(Any installation allowed)\n(b) OTA2020(RTBM Step 1.x):VEH_ACTVT_INSTALL_MODE signal in VSM/BSI CAN trace 0x38b is 1(Installation mode in progress) or 2(Installation mode active)\nNote:Both (a) and (b) condition has to be matched.\n(c) FOTA D-CROSS(RTBM Step 2.2):OTA_UPD_MODE signal in VSM CAN trace 0x30B is 5 (Update_ReadyToGo). \n2. Ask the VSM/BSI Owner to confirm why VSM/BSI doesn't send the matched CAN signal value as above step 1..\n3. Confirm whether Mascom provisioning was successful(FOTA D-CROSS(RTBM Step 2.2) only).","M":"The DTC will be cleared if negotiation successful next time."},"B16F8-00":{"E":"OTA update failure: Fatal error returned by the off-board server - No subtype information","F":"","G":"RTBM","K":"When DM session error, the DTC will be raised.","L":"Confirm OTA server, VIN,Network and vehicle status is normal?","M":"The DTC will clear when next time DM session start."},"B16F5-92":{"E":"General process failure of OTA update - Performance or incorrect operation Défaut de traitement global de la mise jour par OTA - Performance or operation incorrecte","F":"","G":"RTBM","K":"OTA update failed.","L":"1. Verify the OTA installation process is legitimate and that the credentials are not expired. 2. Verify that the OTA installation version is newer than RTBM. 3. Verify that no exceptions occurred during the OTA installation process. 4. Verify that no AEE crash occurred during the OTA installation process. 5. Verify that NoCAN or CANSleep occurred during the OTA installation process. 6. Verify that other DTCs occurred simultaneously with this DTC. 7. Verify that the CAN reported by VSM during Nego is correct.\nNote:Delaer just can know the vehicle happend OTA failed. The vehicle doesn't keep in update mode according to following list condition check then it means the OTA procedure is finished mostly.\n(a) Turn on Wi-Fi from IVI successfully \n(b) Using dealer's diagnostic tool cancollect RTBM's information(e.g. UIN, DTC, DID) successfully.\n(c) A-Call(make a call to STLA call center) can be dialed successfully","M":"Execute next OTA campaign  successful then the DTC is healing."},"B16F4-96":{"E":"OTA firmware update failure: critical error during the rollback procedure - Component internal failure","F":"","G":"RTBM or other ECU","K":"1.The user executed the OTA process, resulting in a rollback failure.","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. If the RTBM remains in Update Mode, please allow one hour for the system to timeout or recover.\n 2. If the RTBM remains in Update Mode, disconnect the main power and the Backup Battery (BUB).\n 3. Reconnect the power and verify that the RTBM has successfully exited Update Mode.\n 4. Repeat Steps 2-3 up to five times if the RTBM in Update Mode."},"B16F1-00":{"E":"OTA update failure: integrity or authenticity issues on OTA update packages - No subtype information","F":"","G":"RTBM","K":"1. An illegal DC package was found during the OTA update. \n2.Customer triggers purge/urgent order to discard the running OTA campaign.","L":"1. Confirm the validity of the DC package during OTA update. It need RTBM SPY log including SEC log and OTA log to check detail reason. \nNote:Delaer just can know the vehicle happend OTA DC package Integrity and Authentication check failed or OTA campaign is discarded by customer triggered purge/urgent order to discard the running OTA campaign.. The vehicle doesn't keep in update mode according to following list condition check then it means the OTA procedure is finished mostly.\n(a) Turn on Wi-Fi from IVI successfully \n(b) Using dealer's diagnostic tool cancollect RTBM's information(e.g. UIN, DTC, DID) successfully.\n(c) A-Call(make a call to STLA call center) can be dialed successfully","M":"OTA update state enters NEW(RTBM receives a new OTA campaign). It means RTBM doesn't stuck in OTA procedure."},"B100C-01":{"E":"Power supply failure - general electrical failure Défaut alimentation du calculateur - défaillance générale électrique","F":"","G":"RTBM","K":"Main Battery error","L":"1. Confirm that the Main Battery is connected. 2. Confirm the voltage of the Main Battery.","M":"1. Reinstall the Main Battery. 2. Replace the Main Battery. 3. Replace the RTBM."},"B2E0E-51":{"E":"VIN fault - not programmed Défaut Code VIN - non configuré","F":"","G":"STLA PLANT","K":"1. Damaged RTBM Flash/EEPROM","L":"1. Read DID F190 to confirm whether RTBM has been written to VIN. 2. Capture spylog and send it to FIH SW for confirmation.","M":"1. Replace RTBM"},"B1673-56":{"E":"VIN conflict - Different from the CAN network Conflit de numero VIN - Configuration invalide or incompatible VIN number conflict - Invalid / Incompatible configuration","F":"","G":"STLA PLANT","K":"1. The RTBM was removed from vehicle A and installed on vehicle B. 2. The VIN value was altered after the vehicle was sold.","L":"1. Read DID F190 to confirm whether RTBM has been written to VIN. 2. Capture spylog and send it to FIH SW for confirmation.","M":"1. Replace RTBM"},"B1002-94":{"E":"Unexpected reset of the ECU - Unexpected operation Reset du calculateur inattendance - operation inattendance","F":"V","G":"RTBM","K":"The SOC or MCU detected two consecutive crash events.","L":"1) dump soc data adb pull /data/misc/engineering_mode/ adb pull /data/log/seclog/seclogs.db adb pull /var/log/aee_exp 2) Dump DID D402 value","M":"1) If DID D402 > 5, upgrade RTBM via OTA. 2) After updating RTBM, observe the DID D402 value again. If DID D402 > 5, replace RTBM."},"B154D-00":{"E":"Wifi module internal defect - No Subtype information Defect interne du module Wifi - Non caractérisé","F":"","G":"RTBM","K":"The Wi-Fi module is malfunctioning and cannot be turned on normally.","L":"Check if functions such as the 4G icon, Wi-Fi, and Positioning on the IVI are working properly.","M":"1. Clear the DTC and perform an ECU reset on the RTBM. 2. Manually turn on Wi-Fi and read the DTC to check for problems. 3. If the DTC still exists, perform an OTA update. 4. After the OTA update, try manually turning on Wi-Fi and reading the DTC to check if the problem persists. 5. If the problem persists, replace the RTBM."},"B1472-00":{"E":"Cyber log collect Application error- Not characterized","F":"","G":"RTBM","K":"The EU version does not have the 3rdparty bundle [LogUpload] installed.","L":"STLA determines whether LogUpload is installed.","M":"Install LogUpload via OTA and restart RTBM."},"B1473-00":{"E":"Cyber log collect Application not ready -Not characterized","F":"","G":"RTBM","K":"EU version 1. LogUpload not installed, ignition count reaches MaxCycleCount (default = 20) 2. LogUpload Start Fail","L":"STLA determines whether LogUpload is installed.","M":"Install LogUpload via OTA and restart RTBM."},"B1474-00":{"E":"\"Failure of Speed Limit Information connected function - Not chracterized Defaut de la fonction connectee Information de Vitesse Limitee -Non caractérisé\"","F":"","G":"RTBM","K":"The SLI function is set to Activate on the CVMP Server, and there is a problem with the RTBM network connection.","L":"Check if functions such as the 4G icon, Wi-Fi, and Positioning on the IVI are working properly.","M":"1. Clear the DTC fault codes. 2. Turn the ignition off and on at least once, or perform an RTBM ECU reset. 3. Wait at least 5 minutes, then read the DTC. If the DTC persists, perform an RTBM OTA software update (if a new software is available). 4. Clear the DTC fault codes, wait at least 5 minutes, then read the DTC again. If the DTC persists, replace the RTBM unit."},"B164A-56":{"E":"Compatibility issue between the ECU configuration and the EEA of the vehicle-Invalid/incompatibility configuration Défaut de compatibilité de configuration du calculateur avec l'AEE du véhicule -Invalide / configuration incompatible [FIH05072023] Could you please explain it more clearly? Or is there any related requirement document?","F":"","G":"STLA PLANT","K":"1. The RTBM was removed from vehicle A and installed on vehicle B. 2. The RTBM's DID 210B value was altered after the vehicle was sold.","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"1. Replace RTBM"},"U0121-87":{"E":"IS/HS1 CAN network: brake control unit frame is confirmed absent - Missing message Reseau CAN IS/HS1: Trame du calculateur UC Frein est confirmee absente - Message manquant Nota: Loss of HS1_DYN_UCF information: missing message","F":"","G":"VSM/ABS/ESP/RTBM","K":"ABS/ESP has a problem or is not installed.","L":"1. Use the CAN tool to execute UDS#19 Read DTC to confirm if there are any abnormalities in the ABS/ESP related DTCs. 2. Check if the ABS/EPS is installed correctly.","M":"1. Correctly install ABS/EPS. 2. OTA upgrade SW. 3. Repair ABS/ESP."},"B1507-12":{"E":"Aerial n°1 input fault - Short circuit+ (CC+) Défaut entrée antenne 1 - Court-circuit au +Batterie","F":"","G":"RTBM","K":"Broadcast ANT1 short circuit (Vbatt)","L":"1. Confirm Broadcast ANT1 status","M":"1. Correctly install Broadcast ANT1. 2. Replace RTBM."},"B164E-4B":{"E":"Aerial number 1 supply chip - Overtemperature Défaut de la puce d'alimentation de l'antenne numéro 1 (only for RTBM EA-> could you inhibit it in case of RTBM SF? And how could you differentiate a RTBM SF from a RTBM EA?) Yes, we can use HWID to distinguish RTBM is EA or SF so we can inhibit it in the case of RTBM SF.","F":"","G":"RTBM","K":"Broadcast ANT1 overheating","L":"1. Confirm Broadcast ANT1 status","M":"1. Correctly install Broadcast ANT1. 2. Replace RTBM."},"B1537-12":{"E":"GNSS aerial failure - short Circuit +battery Défaut antenne GNSS - Court circuit + batterie (only for RTBM EA)","F":"V","G":"RTBM","K":"GNSS ANT short circuit (Vbatt)","L":"1. Confirm GNSS ANT status","M":"1. Correctly install the GNSS ANT. 2. Replace the RTBM."},"B1667-4B":{"E":"Aerial GNSS supply chip - Overtemperature Défaut de la puce d'alimentation de l'antenne GNSS- Surchauffe- (only for RTBM EA)","F":"V","G":"RTBM","K":"GNSS ANT overheating","L":"1. Confirm GNSS ANT status","M":"1. Install the GNSS ANT correctly. 2. Lower the RTBM temperature. 3. Replace the RTBM."},"B15C4-12":{"E":"Defect of GSM antenna number 1 - short circuit to battery (only for RTBM EA)","F":"V","G":"RTBM","K":"RF ANT (MAIN) Short circuit (Vbatt)","L":"1. Confirm RF ANT (MAIN) status","M":"1. Correctly install the RF ANT (MAIN). 2. Replace the RTBM."},"B1668-11":{"E":"Defect of GSM antenna number 2 - short circuit to ground (only for RTBM EA)","F":"","G":"RTBM","K":"RF ANT (DIV) Short circuit (Ground)","L":"1. Confirm RF ANT (DIV) status","M":"1. Correctly install the RF ANT (DIV). 2. Replace the RTBM."},"B1668-12":{"E":"Defect of GSM antenna number 2 - short circuit to battery (only for RTBM EA)","F":"","G":"RTBM","K":"RF ANT (DIV) Short circuit (Vbatt)","L":"1. Confirm RF ANT (DIV) status","M":"1. Correctly install the RF ANT (DIV). 2. Replace the RTBM."},"B1668-13":{"E":"Defect of GSM antenna number 2 - open circuit (only for RTBM EA)","F":"","G":"RTBM","K":"RF ANT (DIV) circuit open","L":"1. Confirm RF ANT (DIV) status","M":"1. Correctly install the RF ANT (DIV). 2. Replace the RTBM."},"B167E-00":{"E":"Remote Diag Systematic inventory error-No subtype information Erreur d'inventaire systématique de télédiagnostic-Non caractérisé (only for RTBM step 2.2)","F":"","G":"RTBM","K":"Consecutive systematic inventory fail count >= DID 114 CONS_SYS_INVENTORY_FAIL_NBR_FOR_DTC\n Default CONS_SYS_INVENTORY_FAIL_NBR_FOR_DTC value is 20\n When ETAT_GMP_HYB is GMP_actif and ETAT_PRINCIP_SEV is different from OFF, wait timeout value in DID 114 WHOLE_VEHICLE_WAKEUP_TIME \n Then trigger systematic inventory\n DID 114 WHOLE_VEHICLE_WAKEUP_TIME default value is 70(s)","L":"1) Check Mascom Provisioning is pass or failure?","M":"Precondition: record can signal, try to monitor can siganl\n 1) Check DID 114 value CONS_SYS_INVENTORY_FAIL_NBR_FOR_DTC and WHOLE_VEHICLE_WAKEUP_TIME \n 2) Recheck Mascom provisiong should be successful\n 3) Switch Contact on (ETAT_PRINCIP_SEV is different from OFF) and let engine running (ETAT_GMP_HYB is GMP_actif) , and waiting around 70s(DID 114 WHOLE_VEHICLE_WAKEUP_TIME), try to trigger systematic inventory\n 4) Check CAN frame 0x394 with can signal REM_DIAG_AUTHOR_REQ is openFota(3)\n 5) Check CAN frame 0x30B with can signal REM_DIAG_AUTHOR_STATUS is OPENED(1)\n 6) Wait around 50s\n 7) Check DTC B167E-00\n 8) If (4) or (5) not available, please check VSM."},"B12D0-56":{"E":"Incorrect configuration of Emergency call type - Invalid / Incompatible Configuration (only for RTBM step 2.2)","F":"V","G":"STLA PLANT","K":"Factory hardware configuration error","L":"1. Ask the distributor to retrieve the spy log and analyze it in FIH SW.","M":"Replace RTBM"},"B1476-00":{"E":"Loss of ECU hardware configuration - No Subtype information (only for RTBM step 2.2)","F":"V","G":"RTBM","K":"SW version error HW version error\n Using the wrong software or hardware version","L":"Please have the distributor retrieve spy logs and BBS logs and send them back to FIH SW for analysis.","M":"Replace RTBM"},"B1475-00":{"E":"Loss or incorrect format of the Unique Identifier Number - No Subtype information (only for RTBM step 2.2)","F":"","G":"RTBM","K":"1. IMEI cannot be read, or has been incorrectly modified. 2. SOC EFUSE HW exception.","L":"1. Request the distributor to retrieve spy logs/sec logs and send them back to FIH SW for analysis.","M":"1. Ignition off. 2. Re-energize to clear DTCs, wait 5 minutes and check if the DTCs are raised. 3. If they are still raised, try an OTA software update. 4. If the DTCs are still raised, replace the RTBM."},"U1FCE-87":{"E":"HS3 CAN network: Body control unit frame is confirmed absent","F":"","G":"VSM/CAN BUS","K":"1. The CAN bus connection may be loose. 2. The VSM may be faulty.","L":"1. Please have the dealer check the RTBM connectors for any looseness. 2. Please have the dealer retrieve the spy log and BBS log and send them back to FIH SW for analysis.","M":"1. Replace VSM. 2. Confirm the device on the CAN BUS is properly connected."},"U1FCD-88":{"E":"HS3 CAN network: Control unit BusOff-Bus Off","F":"","G":"CAN BUS/RTBM","K":"The CAN bus connection may be loose or there may be something causing a short circuit (this could be caused by any ECU connected to the CAN bus).","L":"1. Please have the dealer check the RTBM connectors for any looseness. 2. Please have the dealer retrieve the spy log and BBS log and send them back to FIH SW for analysis.","M":"1. Confirm that the device on the CAN BUS is properly connected. 2. Replace the RTBM."},"U1FCF-13":{"E":"HS3 CAN network: Control unit Mute - Open Circuit","F":"","G":"CAN BUS/RTBM","K":"The CAN bus connection may be loose or there may be something causing a short circuit (this could be caused by any ECU connected to the CAN bus).","L":"1. Please have the dealer check the RTBM connectors for any looseness. 2. Please have the dealer retrieve the spy log and BBS log and send them back to FIH SW for analysis.","M":"1. Confirm that the device on the CAN BUS is properly connected. 2. Replace the RTBM."},"B19D9-89":{"E":"Only to detect the MOS failure, MUST STAY PERMANENT and cannot be cleared in any way","F":"","G":"RTBM","K":"Sometimes no DAB radio","L":"1. Check no DAB radio\n 2. Check for DTC B19D9-89","M":"1. Replace RTBM"}};
+
+// ─── Normalise: strip dashes/spaces, then add dash at pos 5 ───
+function normCode(s) {
+  s = s.toUpperCase().replace(/[\s\-]/g, '');
+  if (s.length >= 6) return s.slice(0, 5) + '-' + s.slice(5);
+  return s;
+}
+
+// ─── Tab switcher ───
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tab + '-btn').classList.add('active');
+  document.getElementById('panel-' + tab).classList.add('active');
+}
+
+// ─── Build warranty DTC index ───
+// Match if any token in the DTC cell (after normalizing) matches query
+function buildWarrantyIndex(data) {
+  const idx = {};
+  data.forEach((rec, i) => {
+    const raw = (rec.DTC || '').trim();
+    if (!raw) return;
+    const codes = raw.split(/[,\s]+/).map(c => normCode(c.trim())).filter(Boolean);
+    codes.forEach(code => {
+      if (!idx[code]) idx[code] = [];
+      idx[code].push(i + 1);
+    });
+  });
+  return idx;
+}
+const W_IDX = buildWarrantyIndex(WARRANTY_DATA);
+const W_ROW = {};
+WARRANTY_DATA.forEach((r, i) => { W_ROW[i + 1] = r; });
+
+function updateStats() {
+  const cats = [...new Set(WARRANTY_DATA.map(r => r.A))];
+  document.getElementById('w-total').textContent     = WARRANTY_DATA.length;
+  document.getElementById('w-dtc-count').textContent = Object.keys(W_IDX).length;
+  document.getElementById('w-cat-count').textContent = cats.length;
+  document.getElementById('c-total').textContent     = WARRANTY_DATA.length;
+  document.getElementById('c-cat-count').textContent = cats.length;
+  document.getElementById('m-total').textContent     = Object.keys(DTC_MANUAL).length;
+}
+updateStats();
+
+// ════════════════════════════════════════════════
+//  PANEL A — WARRANTY DTC SEARCH
+// ════════════════════════════════════════════════
+const wInput   = document.getElementById('w-dtc-input');
+const wBtn     = document.getElementById('w-search-btn');
+const wMsgErr  = document.getElementById('w-msg-error');
+const wMsgWarn = document.getElementById('w-msg-warn');
+const wResults = document.getElementById('results-wrap');
+const wHistBar = document.getElementById('w-history-bar');
+let wHistory = [];
+
+function wHideAll() { wMsgErr.classList.remove('show'); wMsgWarn.classList.remove('show'); wResults.classList.remove('show'); }
+function wShowError(t) { document.getElementById('w-msg-error-text').textContent = t; wMsgErr.classList.add('show'); }
+function wShowWarn(title, codes) {
+  document.getElementById('w-msg-warn-text').textContent = title;
+  const list = document.getElementById('w-msg-warn-list'); list.innerHTML = '';
+  codes.forEach(c => { const li = document.createElement('li'); li.textContent = c; li.onclick = () => { wInput.value = c; wDoSearch(); }; list.appendChild(li); });
+  wMsgWarn.classList.add('show');
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function wRenderResults(code, rowNums) {
+  document.getElementById('w-rc-code').textContent  = 'DTC ' + code;
+  document.getElementById('w-rc-count').textContent = rowNums.length + ' matching row' + (rowNums.length > 1 ? 's' : '');
+  const container = document.getElementById('w-rc-rows');
+  container.innerHTML = '';
+  rowNums.forEach(rowNum => {
+    const rec = W_ROW[rowNum]; if (!rec) return;
+    const cell = (lbl, val, cls) => `<div class="col-cell ${cls}"><div class="col-lbl">${lbl}</div><div class="col-txt${val ? '' : ' empty'}">${val ? esc(val) : '(no data)'}</div></div>`;
+    const card = document.createElement('div');
+    card.className = 'result-row';
+    card.innerHTML = `<div class="result-row-header"><span class="row-num">ROW ${rowNum}</span><span class="dtc-raw-tag">${esc(rec.DTC || '')}</span></div>
+      <div class="cols-grid-6">
+        ${cell('Main Category (A)', rec.A, 'c1')}
+        ${cell('Sub Category (B)', rec.B, 'c2')}
+        ${cell('Recovery Method (D)', rec.D, 'c4')}
+        ${cell('Long-term Solution (E)', rec.E, 'c5')}
+        ${cell('Issue Responsibility (G)', rec.G, 'c7')}
+        ${cell('Jira Ticket (H)', rec.H, 'c8')}
+      </div>`;
+    container.appendChild(card);
+  });
+  wResults.classList.add('show');
+}
+
+function wAddHistory(code) {
+  if (wHistory.includes(code)) return;
+  wHistory.unshift(code); if (wHistory.length > 8) wHistory.pop();
+  wHistBar.innerHTML = '';
+  wHistory.forEach(c => { const chip = document.createElement('div'); chip.className = 'hist-chip'; chip.textContent = c; chip.onclick = () => { wInput.value = c; wDoSearch(); }; wHistBar.appendChild(chip); });
+}
+
+function wDoSearch() {
+  const raw = wInput.value.trim().toUpperCase(); wHideAll(); if (!raw) return;
+  const norm = normCode(raw);
+  if (W_IDX[norm]) { wRenderResults(norm, W_IDX[norm]); wAddHistory(norm); return; }
+  // partial: no dash typed
+  const bare = raw.replace(/[\s\-]/g, '');
+  const m = Object.keys(W_IDX).filter(k => k.replace('-','').startsWith(bare));
+  if (m.length) { wShowWarn(`"${raw}" not found exactly. Related codes:`, m.sort()); return; }
+  wShowError(`Code "${raw}" not found. Please verify and retry.`);
+}
+
+wBtn.addEventListener('click', wDoSearch);
+wInput.addEventListener('keydown', e => { if (e.key === 'Enter') wDoSearch(); });
+wInput.addEventListener('input', () => {
+  const p = wInput.selectionStart; let v = wInput.value.toUpperCase();
+  v = v.replace(/^([A-Z0-9]+)[\s_.　]+([A-Z0-9]*)/, '$1-$2');
+  wInput.value = v; wInput.setSelectionRange(p, p);
+});
+
+// ════════════════════════════════════════════════
+//  PANEL B — CATEGORY LOOKUP
+// ════════════════════════════════════════════════
+function buildMainSelect() {
+  const sel = document.getElementById('sel-main'); const prev = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  const cats = [...new Set(WARRANTY_DATA.map(r => r.A))];
+  cats.forEach(c => sel.add(new Option(c, c)));
+  if (prev && cats.includes(prev)) sel.value = prev;
+}
+buildMainSelect();
+
+document.getElementById('sel-main').addEventListener('change', function () {
+  const val = this.value; const subSel = document.getElementById('sel-sub');
+  while (subSel.options.length > 1) subSel.remove(1);
+  subSel.value = ''; catHideResult();
+  if (!val) { subSel.disabled = true; document.getElementById('hint-main').textContent = ''; document.getElementById('hint-sub').textContent = ''; return; }
+  const rows = WARRANTY_DATA.filter(r => r.A === val);
+  document.getElementById('hint-main').textContent = rows.length + ' sub-categories';
+  rows.forEach(r => subSel.add(new Option(r.B, r.B)));
+  subSel.disabled = false;
+  document.getElementById('hint-sub').textContent = 'Select a sub-category to view details';
+});
+
+document.getElementById('sel-sub').addEventListener('change', function () {
+  const subVal = this.value; const mainVal = document.getElementById('sel-main').value;
+  document.getElementById('hint-sub').textContent = '';
+  if (!subVal) { catHideResult(); return; }
+  const row = WARRANTY_DATA.find(r => r.A === mainVal && r.B === subVal);
+  if (!row) { catHideResult(); return; }
+  catShowResult(row);
+});
+
+function catShowResult(row) {
+  const mc = row.A || '', sc = row.B || '';
+  document.getElementById('rh-main-tag').textContent  = mc.match(/^(\d+\.\s*[^:]+)/)?.[1]?.trim() || mc;
+  document.getElementById('rh-sub-num').textContent   = sc.match(/^(\d+\.\d+)/)?.[1] || '';
+  document.getElementById('rh-sub-title').textContent = sc.replace(/^\d+\.\d+\s*/, '');
+  setFc('fc-dtc', row.DTC); setFc('fc-rec', row.D);
+  setFc('fc-lts', row.E); setFc('fc-resp', row.G); setFc('fc-sw', '');
+  const jiraEl = document.getElementById('fc-jira'); jiraEl.innerHTML = '';
+  const jr = (row.H || '').trim();
+  if (jr) { jr.split(/[\s,]+/).filter(t => t.trim()).forEach(t => { const chip = document.createElement('span'); chip.className = 'jira-chip'; chip.textContent = t.trim(); jiraEl.appendChild(chip); }); }
+  else { jiraEl.innerHTML = '<span style="font-family:var(--font-mono);font-size:12px;color:var(--muted);font-style:italic;">—</span>'; }
+  document.getElementById('cat-placeholder').style.display = 'none';
+  const card = document.getElementById('cat-result-card'); card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
+}
+function setFc(id, val) {
+  const el = document.getElementById(id); if (!el) return;
+  if (val && String(val).trim()) { el.textContent = String(val).trim(); el.classList.remove('empty'); }
+  else { el.textContent = '—'; el.classList.add('empty'); }
+}
+function catHideResult() { document.getElementById('cat-result-card').classList.remove('show'); document.getElementById('cat-placeholder').style.display = ''; }
+function catReset() {
+  const ms = document.getElementById('sel-main'), ss = document.getElementById('sel-sub');
+  ms.value = ''; while (ss.options.length > 1) ss.remove(1); ss.value = ''; ss.disabled = true;
+  document.getElementById('hint-main').textContent = ''; document.getElementById('hint-sub').textContent = '';
+  catHideResult();
+}
+
+// ════════════════════════════════════════════════
+//  PANEL C — DTC MANUAL V2_20260608
+// ════════════════════════════════════════════════
+const mInput   = document.getElementById('m-dtc-input');
+const mBtn     = document.getElementById('m-search-btn');
+const mMsgErr  = document.getElementById('m-msg-error');
+const mMsgWarn = document.getElementById('m-msg-warn');
+const mCard    = document.getElementById('dtcm-result-card');
+const mHistBar = document.getElementById('m-history-bar');
+let mHistory = [];
+
+function mHideAll() { mMsgErr.classList.remove('show'); mMsgWarn.classList.remove('show'); mCard.classList.remove('show'); }
+function mShowError(t) { document.getElementById('m-msg-error-text').textContent = t; mMsgErr.classList.add('show'); }
+function mShowWarn(title, codes) {
+  document.getElementById('m-msg-warn-text').textContent = title;
+  const list = document.getElementById('m-msg-warn-list'); list.innerHTML = '';
+  codes.forEach(c => { const li = document.createElement('li'); li.textContent = c; li.onclick = () => { mInput.value = c; mDoSearch(); }; list.appendChild(li); });
+  mMsgWarn.classList.add('show');
+}
+
+function mShowResult(code, rec) {
+  document.getElementById('m-rc-code').textContent = 'DTC ' + code;
+  const set = (id, val) => { const el = document.getElementById(id); el.textContent = val || '(no data)'; el.classList.toggle('empty', !val); };
+  set('m-colE', rec.E); set('m-colF', rec.F); set('m-colG', rec.G);
+  set('m-colK', rec.K); set('m-colL', rec.L); set('m-colM', rec.M);
+  mCard.classList.add('show');
+}
+
+function mAddHistory(code) {
+  if (mHistory.includes(code)) return;
+  mHistory.unshift(code); if (mHistory.length > 8) mHistory.pop();
+  mHistBar.innerHTML = '';
+  mHistory.forEach(c => { const chip = document.createElement('div'); chip.className = 'hist-chip dtcm'; chip.textContent = c; chip.onclick = () => { mInput.value = c; mDoSearch(); }; mHistBar.appendChild(chip); });
+}
+
+function mDoSearch() {
+  const raw = mInput.value.trim().toUpperCase(); mHideAll(); if (!raw) return;
+  const norm = normCode(raw);
+  if (DTC_MANUAL[norm]) { mShowResult(norm, DTC_MANUAL[norm]); mAddHistory(norm); return; }
+  const bare = raw.replace(/[\s\-]/g, '');
+  const m = Object.keys(DTC_MANUAL).filter(k => k.replace('-','').startsWith(bare));
+  if (m.length) { mShowWarn(`"${raw}" not found exactly. Related codes:`, m.sort()); return; }
+  mShowError(`Code "${raw}" not found in DTC Manual V2_20260608.`);
+}
+
+mBtn.addEventListener('click', mDoSearch);
+mInput.addEventListener('keydown', e => { if (e.key === 'Enter') mDoSearch(); });
+mInput.addEventListener('input', () => {
+  const p = mInput.selectionStart; let v = mInput.value.toUpperCase();
+  v = v.replace(/^([A-Z0-9]+)[\s_.　]+([A-Z0-9]*)/, '$1-$2');
+  mInput.value = v; mInput.setSelectionRange(p, p);
+});
+</script>
+</body>
+</html>
